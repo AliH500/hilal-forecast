@@ -1,0 +1,453 @@
+<body>
+<header class="hero"><div class="wrap">
+<div class="langrow"><select id="lang" aria-label="Language"><option value="en">English</option><option value="ur">اردو</option><option value="ar">العربية</option><option value="fa">فارسی</option></select></div>
+<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="#1b2750"/><path id="crescent" d="" fill="#f3d98b"/></svg>
+<div><h1 data-t>Hilal forecast</h1><div class="next" id="next"></div></div>
+</div></header>
+
+<section class="controls"><div class="wrap">
+<label><span data-t>Location</span><select id="city" aria-label="Location"></select></label>
+<label><span data-t>Visibility criterion</span><select id="crit" aria-label="Visibility criterion">
+<option value="yallop">Yallop (1997)</option>
+<option value="odeh">Odeh (2004)</option>
+<option value="mabims" data-t>MABIMS (alt ≥ 3°, elongation ≥ 6.4°)</option></select></label>
+<label><span data-t>Year (AD)</span><select id="year" aria-label="Year"></select></label>
+<button class="ghost" id="locate" type="button" data-t>Use my location</button>
+<button class="ghost" id="toggleCustom" type="button" data-t>Enter coordinates</button>
+<div class="custom" id="custom">
+<label><span data-t>Latitude (−90 to 90)</span><input id="lat" type="number" step="0.01" min="-90" max="90" placeholder="24.86"></label>
+<label><span data-t>Longitude (−180 to 180)</span><input id="lon" type="number" step="0.01" min="-180" max="180" placeholder="67.01"></label>
+<button id="apply" type="button" data-t>Show forecast</button>
+</div>
+</div></section>
+
+<nav class="tabs"><div class="wrap"><button class="tab on" id="tab-forecast" type="button" data-t>Forecast</button><button class="tab" id="tab-cal" type="button" data-t>Calendar</button></div></nav>
+<main id="p-forecast"><div class="wrap">
+<section class="mapcard"><h2 data-t>Visibility map</h2>
+<div class="mapctl"><label><span data-t>Islamic month (AH), starting after this new moon</span><select id="msel"></select></label>
+<label><span data-t>Evening (local sunset on this date)</span><select id="eve"></select></label></div>
+<div id="locv" class="locv"></div>
+<canvas id="map" width="1080" height="420" role="img" aria-label="Map"></canvas>
+<div class="lg"><span><i style="background:rgba(56,193,114,.92)"></i><span data-t>Easily visible</span></span><span><i style="background:rgba(154,208,74,.9)"></i><span data-t>Visible (good conditions)</span></span><span><i style="background:rgba(242,169,59,.9)"></i><span data-t>Optical aid needed</span></span><span><i style="background:rgba(112,122,152,.45)"></i><span data-t>Not visible</span></span></div>
+<p class="note" id="mapstat"></p></section>
+<p class="note" id="where"></p>
+<div class="tablebox"><div id="status"></div><table id="tbl" hidden>
+<thead><tr><th data-t>Islamic month (AH)</th><th data-t>Conjunction</th><th data-t>Evening</th><th data-t>Moon age</th><th data-t>Altitude</th><th data-t>Elongation</th><th data-t>Lag</th><th data-t>Visibility</th><th data-t>Expected 1st day</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<div class="legend"><span class="easy">● <span data-t>Easily visible</span></span><span class="vis">● <span data-t>Visible (good conditions)</span></span><span class="opt">● <span data-t>Optical aid needed</span></span><span class="no">● <span data-t>Not visible</span></span></div>
+</div></main>
+<main id="p-cal" hidden><div class="wrap">
+<div class="calbar"><label><span data-t>Year (AD)</span><input id="cy" type="number" min="1950" max="2050" step="1"></label>
+<button id="cgo" type="button" data-t>Generate calendar</button>
+<button class="ghost" id="cview" type="button"></button>
+<button class="ghost" id="ccsv" type="button" data-t>Download CSV</button></div>
+<p class="note" id="calnote"></p>
+<div id="calout"></div>
+<div id="occpop" role="tooltip"></div>
+</div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const K=["Hilal Forecast – New Moon Visibility Worldwide","Hilal forecast","Loading the sky…","Location","Visibility criterion","MABIMS (alt ≥ 3°, elongation ≥ 6.4°)","Year (AD)","All years","Use my location","Enter coordinates","Latitude (−90 to 90)","Longitude (−180 to 180)","Show forecast","Visibility map","Islamic month (AH), starting after this new moon","Evening (local sunset on this date)","Evening of {0}","Easily visible","Visible (good conditions)","Optical aid needed","Not visible","Islamic month (AH)","Conjunction","Evening","Moon age","Altitude","Elongation","Lag","Visibility","Expected 1st day","Calculating…","A · Easy","B · Visible","C · May need optics","D · Optics only","E · Not visible*","F · Not visible","Naked eye","Optical, maybe naked eye","Optical aid only","Meets criteria","Below criteria","No sunset","Not visible (before new moon)","Next new moon: {0} · evening of {1} in {2}: {3}","No upcoming evening data for this location.","Unavailable","No new moons in this year.","{0} · {1}°, {2}° · times in {3}","{0}: no sunset at this location on that evening.","{0}: {1} · moon age {2} · altitude {3}° · elongation {4}°","{0}°, {1}°: {2}. Moon age {3}, altitude {4}°, elongation {5}° at sunset.","No sunset at that spot on this evening.","Drawing map… {0}%","Each place is rated at its own sunset on the chosen local date (criterion: {0}). Places where sunset comes before the new moon are shown as not visible. White lines mark where the rating changes. Tap the map for a reading.","My location","Custom location","Enter a latitude between −90 and 90 and a longitude between −180 and 180.","Location isn’t available in this browser. Enter coordinates instead.","Location access was blocked. Choose a city or enter coordinates instead.","Could not calculate the forecast. Check your connection and reload the page.","The astronomy library didn’t load. Check your connection and reload.","h","m","AH","AD"];
+const V={
+ur:["ہلال پیش گوئی – دنیا بھر میں نئے چاند کی رویت","ہلال کی پیش گوئی","آسمان لوڈ ہو رہا ہے…","مقام","رویت کا معیار","MABIMS (بلندی ≥ 3°، زاویائی فاصلہ ≥ 6.4°)","سال (عیسوی)","تمام سال","میرا مقام استعمال کریں","نقاط درج کریں","عرض البلد (−90 سے 90)","طول البلد (−180 سے 180)","پیش گوئی دکھائیں","رویت کا نقشہ","اسلامی مہینہ (ھ)، اس نئے چاند کے بعد شروع ہونے والا","شام (اس تاریخ کا مقامی غروب)","{0} کی شام","با آسانی نظر آنے والا","نظر آنے والا (اچھے حالات میں)","دوربین کی ضرورت","نظر نہیں آئے گا","اسلامی مہینہ (ھ)","اجتماع","شام","چاند کی عمر","بلندی","زاویائی فاصلہ","غروبِ قمر کا وقفہ","رویت","متوقع پہلا دن","حساب ہو رہا ہے…","A · آسان","B · نظر آنے والا","C · دوربین درکار ہو سکتی ہے","D · صرف دوربین سے","E · نظر نہیں آئے گا*","F · نظر نہیں آئے گا","ننگی آنکھ سے","دوربین سے، شاید ننگی آنکھ سے","صرف دوربین سے","معیار پر پورا اترتا ہے","معیار سے کم","غروب نہیں","نظر نہیں آئے گا (نئے چاند سے پہلے)","اگلا نیا چاند: {0} · {2} میں {1} کی شام: {3}","اس مقام کے لیے آئندہ شام کا ڈیٹا دستیاب نہیں۔","دستیاب نہیں","اس سال میں کوئی نیا چاند نہیں۔","{0} · {1}°، {2}° · اوقات: {3}","{0}: اس شام اس مقام پر غروبِ آفتاب نہیں ہوتا۔","{0}: {1} · چاند کی عمر {2} · بلندی {3}° · زاویائی فاصلہ {4}°","{0}°، {1}°: {2}۔ غروب کے وقت چاند کی عمر {3}، بلندی {4}°، زاویائی فاصلہ {5}°۔","اس مقام پر اس شام غروبِ آفتاب نہیں۔","نقشہ بن رہا ہے… {0}%","ہر مقام کی درجہ بندی منتخب مقامی تاریخ کے اپنے غروب پر کی جاتی ہے (معیار: {0})۔ جہاں غروب نئے چاند سے پہلے ہو وہاں چاند نظر نہیں آتا۔ سفید لکیریں درجہ بندی کی تبدیلی ظاہر کرتی ہیں۔ ریڈنگ کے لیے نقشے پر ٹیپ کریں۔","میرا مقام","حسبِ ضرورت مقام","عرض البلد −90 اور 90 کے درمیان اور طول البلد −180 اور 180 کے درمیان درج کریں۔","اس براؤزر میں مقام دستیاب نہیں۔ بجائے اس کے نقاط درج کریں۔","مقام تک رسائی بلاک ہے۔ شہر منتخب کریں یا نقاط درج کریں۔","پیش گوئی کا حساب نہیں ہو سکا۔ کنکشن چیک کریں اور صفحہ دوبارہ لوڈ کریں۔","فلکیات کی لائبریری لوڈ نہیں ہوئی۔ کنکشن چیک کریں اور دوبارہ لوڈ کریں۔","گھ","من","ھ","عیسوی"],
+ar:["توقعات الهلال – رؤية القمر الجديد حول العالم","توقعات الهلال","جارٍ تحميل السماء…","الموقع","معيار الرؤية","MABIMS (الارتفاع ≥ 3°، الاستطالة ≥ 6.4°)","السنة (ميلادية)","كل السنوات","استخدم موقعي","أدخل الإحداثيات","خط العرض (−90 إلى 90)","خط الطول (−180 إلى 180)","اعرض التوقعات","خريطة الرؤية","الشهر الهجري (هـ) الذي يبدأ بعد هذا المحاق","المساء (غروب الشمس المحلي في هذا التاريخ)","مساء {0}","ترى بسهولة","ترى (في ظروف جيدة)","تلزم أداة بصرية","لا ترى","الشهر الهجري (هـ)","الاقتران","المساء","عمر القمر","الارتفاع","الاستطالة","المكث","الرؤية","أول يوم متوقع","جارٍ الحساب…","A · سهلة","B · ترى","C · قد تلزم أداة بصرية","D · بأداة بصرية فقط","E · لا ترى*","F · لا ترى","بالعين المجردة","بأداة بصرية، وربما بالعين المجردة","بأداة بصرية فقط","يستوفي المعيار","دون المعيار","لا غروب","لا ترى (قبل الاقتران)","المحاق القادم: {0} · مساء {1} في {2}: {3}","لا توجد بيانات لمساء قادم لهذا الموقع.","غير متاح","لا توجد أهلّة جديدة في هذه السنة.","{0} · {1}°، {2}° · التوقيت: {3}","{0}: لا غروب للشمس في هذا الموقع في ذلك المساء.","{0}: {1} · عمر القمر {2} · الارتفاع {3}° · الاستطالة {4}°","{0}°، {1}°: {2}. عمر القمر {3}، الارتفاع {4}°، الاستطالة {5}° عند الغروب.","لا غروب للشمس في هذه النقطة في هذا المساء.","جارٍ رسم الخريطة… {0}%","يُقيَّم كل موضع عند غروبه المحلي في التاريخ المختار (المعيار: {0}). المواضع التي يسبق فيها الغروب لحظة الاقتران تظهر على أنها لا ترى. الخطوط البيضاء تحدد أماكن تغيّر التصنيف. المس الخريطة لقراءة القيم.","موقعي","موقع مخصص","أدخل خط عرض بين −90 و90 وخط طول بين −180 و180.","الموقع غير متاح في هذا المتصفح. أدخل الإحداثيات بدلًا من ذلك.","تم حظر الوصول إلى الموقع. اختر مدينة أو أدخل الإحداثيات.","تعذّر حساب التوقعات. تحقق من الاتصال وأعد تحميل الصفحة.","تعذّر تحميل مكتبة الفلك. تحقق من الاتصال وأعد التحميل.","س","د","هـ","م"],
+fa:["پیش‌بینی هلال – رؤیت ماه نو در سراسر جهان","پیش‌بینی هلال","در حال بارگذاری آسمان…","مکان","معیار رؤیت","MABIMS (ارتفاع ≥ 3°، کشیدگی ≥ 6.4°)","سال (میلادی)","همه سال‌ها","استفاده از مکان من","وارد کردن مختصات","عرض جغرافیایی (−90 تا 90)","طول جغرافیایی (−180 تا 180)","نمایش پیش‌بینی","نقشهٔ رؤیت","ماه قمری (ه‍.ق)، آغازشونده پس از این ماه نو","عصر (غروب محلی در این تاریخ)","عصر {0}","به‌آسانی دیده می‌شود","دیده می‌شود (شرایط خوب)","نیازمند ابزار نوری","دیده نمی‌شود","ماه قمری (ه‍.ق)","اقتران","عصر","سن ماه","ارتفاع","کشیدگی","مدت‌ماندن","رؤیت","اولین روز مورد انتظار","در حال محاسبه…","A · آسان","B · قابل رؤیت","C · شاید به ابزار نوری نیاز باشد","D · فقط با ابزار نوری","E · دیده نمی‌شود*","F · دیده نمی‌شود","با چشم غیرمسلح","با ابزار نوری، شاید با چشم غیرمسلح","فقط با ابزار نوری","معیار را برآورده می‌کند","زیر معیار","بدون غروب","دیده نمی‌شود (پیش از اقتران)","ماه نوی بعدی: {0} · عصر {1} در {2}: {3}","داده‌ای برای عصر پیشِ رو در این مکان نیست.","در دسترس نیست","در این سال ماه نویی وجود ندارد.","{0} · {1}°، {2}° · زمان‌ها به وقت {3}","{0}: در آن عصر در این مکان غروب خورشید رخ نمی‌دهد.","{0}: {1} · سن ماه {2} · ارتفاع {3}° · کشیدگی {4}°","{0}°، {1}°: {2}. سن ماه {3}، ارتفاع {4}°، کشیدگی {5}° هنگام غروب.","در این نقطه در این عصر غروب خورشید رخ نمی‌دهد.","در حال ترسیم نقشه… {0}%","هر نقطه در غروب محلی خودش در تاریخ انتخابی ارزیابی می‌شود (معیار: {0}). جاهایی که غروب پیش از اقتران است «دیده نمی‌شود» نشان داده می‌شوند. خطوط سفید محل تغییر درجه را نشان می‌دهند. برای دیدن مقادیر روی نقشه بزنید.","مکان من","مکان دلخواه","عرض جغرافیایی بین −90 و 90 و طول جغرافیایی بین −180 و 180 وارد کنید.","مکان‌یابی در این مرورگر در دسترس نیست. به‌جای آن مختصات را وارد کنید.","دسترسی به مکان مسدود شد. شهری را انتخاب کنید یا مختصات را وارد کنید.","محاسبهٔ پیش‌بینی ممکن نشد. اتصال را بررسی کنید و صفحه را دوباره بارگذاری کنید.","کتابخانهٔ نجوم بارگذاری نشد. اتصال را بررسی کنید و دوباره بارگذاری کنید.","س","د","ه‍.ق","میلادی"]};
+const DICT={};for(const l in V){if(V[l].length!==K.length)console.error("i18n length",l);DICT[l]={};K.forEach((k,i)=>DICT[l][k]=V[l][i]);}
+const HMX={en:["Muharram","Safar","Rabi’ al-Awwal","Rabi’ al-Thani","Jumada al-Awwal","Jumada al-Thani","Rajab","Sha’ban","Ramadan","Shawwal","Dhu al-Qa’dah","Dhu al-Hijjah"],
+ur:["محرم","صفر","ربیع الاول","ربیع الثانی","جمادی الاول","جمادی الثانی","رجب","شعبان","رمضان","شوال","ذوالقعدہ","ذوالحجہ"],
+ar:["محرم","صفر","ربيع الأول","ربيع الثاني","جمادى الأولى","جمادى الآخرة","رجب","شعبان","رمضان","شوال","ذو القعدة","ذو الحجة"],
+fa:["محرم","صفر","ربیع‌الاول","ربیع‌الثانی","جمادی‌الاول","جمادی‌الثانی","رجب","شعبان","رمضان","شوال","ذیقعده","ذیحجه"]};
+const LOC={en:"en-GB",ur:"ur-u-ca-gregory-nu-latn",ar:"ar-u-ca-gregory-nu-latn",fa:"fa-u-ca-gregory-nu-latn"};
+let lang="en";try{lang=localStorage.getItem("lang")||"en";}catch(e){}if(!LOC[lang])lang="en";
+const tr=s=>(DICT[lang]&&DICT[lang][s])||s;
+const f=(s,...a)=>tr(s).replace(/\{(\d)\}/g,(_,i)=>a[i]);
+
+const CITIES=[["Karachi, Pakistan",24.86,67.01,"Asia/Karachi"],["Lahore, Pakistan",31.55,74.34,"Asia/Karachi"],["Islamabad, Pakistan",33.69,73.05,"Asia/Karachi"],["Makkah, Saudi Arabia",21.42,39.83,"Asia/Riyadh"],["Madinah, Saudi Arabia",24.47,39.61,"Asia/Riyadh"],["Dubai, UAE",25.2,55.27,"Asia/Dubai"],["Doha, Qatar",25.29,51.53,"Asia/Qatar"],["Kuwait City, Kuwait",29.38,47.99,"Asia/Kuwait"],["Tehran, Iran",35.69,51.39,"Asia/Tehran"],["Baghdad, Iraq",33.31,44.37,"Asia/Baghdad"],["Istanbul, Türkiye",41.01,28.98,"Europe/Istanbul"],["Cairo, Egypt",30.04,31.24,"Africa/Cairo"],["Addis Ababa, Ethiopia",9.03,38.74,"Africa/Addis_Ababa"],["Nairobi, Kenya",-1.29,36.82,"Africa/Nairobi"],["Lagos, Nigeria",6.52,3.38,"Africa/Lagos"],["Casablanca, Morocco",33.57,-7.59,"Africa/Casablanca"],["Dakar, Senegal",14.72,-17.47,"Africa/Dakar"],["Johannesburg, South Africa",-26.2,28.05,"Africa/Johannesburg"],["Cape Town, South Africa",-33.92,18.42,"Africa/Johannesburg"],["Dhaka, Bangladesh",23.81,90.41,"Asia/Dhaka"],["Delhi, India",28.61,77.21,"Asia/Kolkata"],["Mumbai, India",19.08,72.88,"Asia/Kolkata"],["Colombo, Sri Lanka",6.93,79.86,"Asia/Colombo"],["Kuala Lumpur, Malaysia",3.14,101.69,"Asia/Kuala_Lumpur"],["Singapore",1.35,103.82,"Asia/Singapore"],["Jakarta, Indonesia",-6.21,106.85,"Asia/Jakarta"],["Tokyo, Japan",35.68,139.69,"Asia/Tokyo"],["Sydney, Australia",-33.87,151.21,"Australia/Sydney"],["Auckland, New Zealand",-36.85,174.76,"Pacific/Auckland"],["Moscow, Russia",55.76,37.62,"Europe/Moscow"],["London, UK",51.51,-0.13,"Europe/London"],["Paris, France",48.86,2.35,"Europe/Paris"],["Berlin, Germany",52.52,13.4,"Europe/Berlin"],["Madrid, Spain",40.42,-3.7,"Europe/Madrid"],["New York, USA",40.71,-74.01,"America/New_York"],["Chicago, USA",41.88,-87.63,"America/Chicago"],["Los Angeles, USA",34.05,-118.24,"America/Los_Angeles"],["Toronto, Canada",43.65,-79.38,"America/Toronto"],["Mexico City, Mexico",19.43,-99.13,"America/Mexico_City"],["São Paulo, Brazil",-23.55,-46.63,"America/Sao_Paulo"]];
+const CC=["PK","PK","PK","SA","SA","AE","QA","KW","IR","IQ","TR","EG","ET","KE","NG","MA","SN","ZA","ZA","BD","IN","IN","LK","MY","SG","ID","JP","AU","NZ","RU","GB","FR","DE","ES","US","US","US","CA","MX","BR"];
+const CN={
+ur:["کراچی","لاہور","اسلام آباد","مکہ مکرمہ","مدینہ منورہ","دبئی","دوحہ","کویت سٹی","تہران","بغداد","استنبول","قاہرہ","عدیس ابابا","نیروبی","لاگوس","کاسابلانکا","ڈاکار","جوہانسبرگ","کیپ ٹاؤن","ڈھاکہ","دہلی","ممبئی","کولمبو","کوالالمپور","سنگاپور","جکارتہ","ٹوکیو","سڈنی","آکلینڈ","ماسکو","لندن","پیرس","برلن","میڈرڈ","نیویارک","شکاگو","لاس اینجلس","ٹورنٹو","میکسیکو سٹی","ساؤ پاؤلو"],
+ar:["كراتشي","لاهور","إسلام آباد","مكة المكرمة","المدينة المنورة","دبي","الدوحة","مدينة الكويت","طهران","بغداد","إسطنبول","القاهرة","أديس أبابا","نيروبي","لاغوس","الدار البيضاء","داكار","جوهانسبرغ","كيب تاون","دكا","دلهي","مومباي","كولومبو","كوالالمبور","سنغافورة","جاكرتا","طوكيو","سيدني","أوكلاند","موسكو","لندن","باريس","برلين","مدريد","نيويورك","شيكاغو","لوس أنجلوس","تورنتو","مكسيكو سيتي","ساو باولو"],
+fa:["کراچی","لاهور","اسلام‌آباد","مکه مکرمه","مدینه منوره","دبی","دوحه","شهر کویت","تهران","بغداد","استانبول","قاهره","آدیس آبابا","نایروبی","لاگوس","کازابلانکا","داکار","ژوهانسبورگ","کیپ‌تاون","داکا","دهلی","بمبئی","کلمبو","کوالالامپور","سنگاپور","جاکارتا","توکیو","سیدنی","اوکلند","مسکو","لندن","پاریس","برلین","مادرید","نیویورک","شیکاگو","لس‌آنجلس","تورنتو","مکزیکو سیتی","سائوپائولو"]};
+const cityName=i=>{if(lang==="en")return CITIES[i][0];let c="";try{c=new Intl.DisplayNames([lang],{type:"region"}).of(CC[i]);}catch(e){}return CN[lang][i]+(CC[i]==="SG"||!c?"":"، "+c);};
+let loc={ci:0,k:null,lat:CITIES[0][1],lon:CITIES[0][2],tz:CITIES[0][3]};
+const nm=()=>loc.ci>=0?cityName(loc.ci):tr(loc.k),short=()=>nm().split(/[,،]/)[0];
+let all=[];
+const now=new Date(),y0=1950,y1=2050;
+
+const deg=r=>r*180/Math.PI,rad=d=>d*Math.PI/180;
+function sep(a1,a2,daz){const c=Math.sin(rad(a1))*Math.sin(rad(a2))+Math.cos(rad(a1))*Math.cos(rad(a2))*Math.cos(rad(daz));return deg(Math.acos(Math.max(-1,Math.min(1,c))));}
+
+function compute(s,e){
+  const R=Astronomy,obs=new R.Observer(loc.lat,loc.lon,0);
+  const start=s||new Date(y0,0,1),end=e||new Date(y1,11,31);
+  const pos=(b,t)=>{const e=R.Equator(b,t,obs,true,true),h=R.Horizon(t,obs,e.ra,e.dec,null);return{alt:h.altitude,az:h.azimuth,dist:e.dist};};
+  const out=[];let t=R.MakeTime(start);
+  for(let n=0;n<1400;n++){
+    const nm=R.SearchMoonPhase(0,t,40);
+    if(!nm||nm.date>end)break;
+    t=nm.AddDays(20);
+    const row={nm:nm.date};
+    const ss=R.SearchRiseSet(R.Body.Sun,obs,-1,nm,2);
+    if(!ss){row.none=true;out.push(row);continue;}
+    row.ss=ss.date;row.age=(ss.date-nm.date)/36e5;
+    const ms=R.SearchRiseSet(R.Body.Moon,obs,-1,ss.AddDays(-0.25),1.25);
+    let lag=ms?(ms.date-ss.date)/6e4:null;if(lag!==null&&lag>720)lag=null;row.lag=lag;
+    const tb=lag>0?ss.AddDays(lag*4/9/1440):ss;
+    const m=pos(R.Body.Moon,tb),s=pos(R.Body.Sun,tb);
+    let daz=m.az-s.az;daz=((daz+540)%360)-180;
+    const sd=deg(Math.asin(1737.4/(m.dist*149597870.7)))*60;
+    row.W=sd*(1-Math.cos(rad(sep(m.alt,s.alt,daz))));row.arcv=m.alt-s.alt;
+    const m0=pos(R.Body.Moon,ss),s0=pos(R.Body.Sun,ss);let d0=m0.az-s0.az;d0=((d0+540)%360)-180;
+    row.alt=m0.alt;row.elong=sep(m0.alt,s0.alt,d0);
+    out.push(row);
+  }
+  return out;
+}
+
+function rate(r,k){
+  if(r.none)return{c:"na",l:tr("No sunset")};
+  if(r.age<0)return{c:"no",l:tr("Not visible (before new moon)")};
+  const W=r.W,a=r.arcv;
+  if(k==="yallop"){
+    const q=(a-(11.8371-6.3226*W+0.7319*W*W-0.1018*W**3))/10;
+    if(q>0.216)return{c:"easy",l:tr("A · Easy")};
+    if(q>-0.014)return{c:"vis",l:tr("B · Visible")};
+    if(q>-0.16)return{c:"opt",l:tr("C · May need optics")};
+    if(q>-0.232)return{c:"opt",l:tr("D · Optics only")};
+    return{c:"no",l:tr(q>-0.293?"E · Not visible*":"F · Not visible")};
+  }
+  if(k==="odeh"){
+    const v=a-(7.1651-6.3226*W+0.7319*W*W-0.1018*W**3);
+    if(v>=5.65)return{c:"easy",l:tr("Naked eye")};
+    if(v>=2)return{c:"vis",l:tr("Optical, maybe naked eye")};
+    if(v>=-0.96)return{c:"opt",l:tr("Optical aid only")};
+    return{c:"no",l:tr("Not visible")};
+  }
+  return(r.alt>=3&&r.elong>=6.4)?{c:"vis",l:tr("Meets criteria")}:{c:"no",l:tr("Below criteria")};
+}
+
+const tzf=o=>new Intl.DateTimeFormat(LOC[lang],Object.assign({timeZone:loc.tz},o));
+const fDT=d=>tzf({day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
+const fE=d=>tzf({weekday:"short",day:"2-digit",month:"short"}).format(d);
+const fU=(d,o)=>d.toLocaleDateString(LOC[lang],Object.assign({timeZone:"UTC"},o));
+const _hf=new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{month:"numeric",year:"numeric",timeZone:"UTC"});
+const hij=d=>{let m=0,y="";_hf.formatToParts(d).forEach(p=>{if(p.type==="month")m=parseInt(p.value,10);if(p.type==="year"||p.type==="relatedYear")y=parseInt(p.value,10);});return (HMX[lang][m-1]||"?")+" "+y+" "+tr("AH");};
+const hm=m=>{const s=m<0?"−":"",a=Math.abs(Math.round(m));return s+Math.floor(a/60)+tr("h")+" "+String(a%60).padStart(2,"0")+tr("m");};
+const hrs=a=>a.toFixed(1)+" "+tr("h");
+
+function crescent(fr){
+  const q=Math.max(0.04,Math.min(1,fr)),rx=52*(1-2*Math.min(q,.5)*0.9);
+  $("crescent").setAttribute("d","M60 8 A52 52 0 0 1 60 112 A"+rx.toFixed(1)+" 52 0 0 0 60 8Z");
+}
+
+function render(){
+  const k=$("crit").value,yv=$("year").value;
+  let html="";
+  const nextIdx=all.findIndex(r=>r.nm>now);
+  all.forEach((r,i)=>{
+    if(yv!=="all"&&String(r.nm.getUTCFullYear())!==yv)return;
+    const q=rate(r,k),vis=q.c==="easy"||q.c==="vis";
+    const ex=r.ss?fE(new Date(r.ss.getTime()+(vis?1:2)*864e5)):"—";
+    const cls=i===nextIdx?"upcoming":(r.nm<now?"past":"");
+    html+=`<tr class="${cls}"><td>${hij(new Date(r.nm.getTime()+15*864e5))}</td><td class="n">${fDT(r.nm)}</td><td class="n">${r.ss?fE(r.ss):"—"}</td><td class="n">${r.ss?hrs(r.age):"—"}</td><td class="n">${r.ss?r.alt.toFixed(1)+"°":"—"}</td><td class="n">${r.ss?r.elong.toFixed(1)+"°":"—"}</td><td class="n">${r.lag==null?"—":hm(r.lag)}</td><td><span class="badge ${q.c}">${q.l}</span></td><td>${ex}</td></tr>`;
+  });
+  $("rows").innerHTML=html||'<tr><td colspan="9">'+tr("No new moons in this year.")+'</td></tr>';
+  $("status").hidden=true;$("tbl").hidden=false;
+  const n=all[nextIdx];
+  if(n&&n.ss){const q=rate(n,k);
+    $("next").innerHTML=f("Next new moon: {0} · evening of {1} in {2}: {3}","<b>"+fDT(n.nm)+"</b>",fE(n.ss),short(),"<b>"+q.l+"</b>");
+    crescent(n.W/30);}
+  else $("next").textContent=tr("No upcoming evening data for this location.");
+}
+const whereTxt=()=>f("{0} · {1}°, {2}° · times in {3}",nm(),loc.lat.toFixed(2),loc.lon.toFixed(2),loc.tz);
+
+function load(){
+  $("status").hidden=false;$("tbl").hidden=true;$("status").textContent=tr("Calculating…");
+  $("where").textContent=whereTxt();
+  setTimeout(()=>{
+    try{
+      all=compute();render();
+      const first=!$("msel").options.length;fillMonths();
+      if(first)runMap();else paint();calRefresh();
+    }catch(e){$("status").hidden=false;$("status").textContent=tr("Could not calculate the forecast. Check your connection and reload the page.");}
+  },30);
+}
+
+function fillCities(){const s=$("city"),i=Math.max(0,s.selectedIndex);s.innerHTML="";CITIES.forEach((c,j)=>s.add(new Option(cityName(j),j)));s.selectedIndex=loc.ci>=0?loc.ci:i;}
+function fillYears(){const s=$("year"),v=s.value||String(now.getFullYear());s.innerHTML="";s.add(new Option(tr("All years"),"all"));for(let y=y0;y<=y1;y++)s.add(new Option(y,y));s.value=v;}
+function fillMonths(){
+  const ms=$("msel"),keep=ms.options.length?ms.value:null;ms.innerHTML="";
+  all.forEach(r=>ms.add(new Option(hij(new Date(r.nm.getTime()+15*864e5))+" — "+fU(r.nm,{day:"2-digit",month:"short",year:"numeric"})+" "+tr("AD"),r.nm.getTime())));
+  const nx=all.findIndex(r=>r.nm>now);
+  if(keep&&[...ms.options].some(o=>o.value===keep))ms.value=keep;else if(nx>=0)ms.selectedIndex=nx;
+}
+function fillEve(){
+  const e=$("eve"),i=e.options.length===3?e.selectedIndex:1,c=new Date(+$("msel").value),b=Date.UTC(c.getUTCFullYear(),c.getUTCMonth(),c.getUTCDate());
+  e.innerHTML="";
+  for(let d=0;d<3;d++)e.add(new Option(f("Evening of {0}",fU(new Date(b+d*864e5),{weekday:"short",day:"numeric",month:"short",year:"numeric"})),d));
+  e.selectedIndex=i;
+}
+function setLang(l){
+  lang=l;try{localStorage.setItem("lang",l);}catch(e){}
+  const d=document.documentElement;d.lang=l;d.dir=l==="en"?"ltr":"rtl";document.title=tr(K[0]);
+  document.querySelectorAll("[data-t]").forEach(e=>{if(e._e===undefined)e._e=e.textContent;e.textContent=tr(e._e);});
+  fillCities();fillYears();
+  if(all.length){fillMonths();fillEve();render();$("where").textContent=whereTxt();}
+  note();paint();if(calData)drawCal();
+}
+
+$("city").onchange=()=>{const i=+$("city").value,c=CITIES[i];loc={ci:i,k:null,lat:c[1],lon:c[2],tz:c[3]};load();};
+$("crit").onchange=()=>{render();paint();note();calRefresh();};$("year").onchange=render;
+$("toggleCustom").onclick=()=>$("custom").classList.toggle("on");
+$("apply").onclick=()=>{
+  const la=parseFloat($("lat").value),lo=parseFloat($("lon").value);
+  if(!(la>=-90&&la<=90&&lo>=-180&&lo<=180)){$("where").textContent=tr("Enter a latitude between −90 and 90 and a longitude between −180 and 180.");return;}
+  loc={ci:-1,k:"Custom location",lat:la,lon:lo,tz:"UTC"};load();
+};
+$("locate").onclick=()=>{
+  if(!navigator.geolocation){$("where").textContent=tr("Location isn’t available in this browser. Enter coordinates instead.");return;}
+  navigator.geolocation.getCurrentPosition(p=>{
+    let tz="UTC";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(e){}
+    loc={ci:-1,k:"My location",lat:p.coords.latitude,lon:p.coords.longitude,tz};load();
+  },()=>{$("where").textContent=tr("Location access was blocked. Choose a city or enter coordinates instead.");});
+};
+
+const GEO=__GEO__;
+const LA0=-60,ST=4,NLA=34,NLO=91,S=3,CW=1080,CH=420,TOP=80;
+const PAL=[[112,122,152,85],[242,169,59,225],[154,208,74,225],[56,193,114,235]];
+let grid=[],job=0,curT=null,curOff=0,PL=null,PB=null;
+function dec(a){const p=[];let x=0,y=0;for(let i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];p.push([x/10,y/10]);}return p;}
+function paths(){
+  if(PL)return;PL=new Path2D();PB=new Path2D();
+  const add=(P,arr)=>arr.forEach(a=>{let pl=null;dec(a).forEach(v=>{const X=(v[0]+180)*S,Y=(TOP-v[1])*S;(pl===null||Math.abs(v[0]-pl)>180)?P.moveTo(X,Y):P.lineTo(X,Y);pl=v[0];});});
+  add(PL,GEO.land);add(PB,GEO.bord);
+}
+function val(r,k){
+  if(!r||r.age<0)return -9;
+  const W=r.W,a=r.arcv;
+  if(k==="yallop")return (a-(11.8371-6.3226*W+0.7319*W*W-0.1018*W**3))/10;
+  if(k==="odeh")return a-(7.1651-6.3226*W+0.7319*W*W-0.1018*W**3);
+  return Math.min(r.alt-3,(r.elong-6.4)/2);
+}
+function klass(v,k){
+  if(k==="yallop")return v>0.216?3:v>-0.014?2:v>-0.232?1:0;
+  if(k==="odeh")return v>=5.65?3:v>=2?2:v>=-0.96?1:0;
+  return v>=0?2:0;
+}
+function calcAt(lat,lon,T,off){
+  const R=Astronomy,obs=new R.Observer(lat,lon,0),c=T.date;
+  const t0=R.MakeTime(new Date(Date.UTC(c.getUTCFullYear(),c.getUTCMonth(),c.getUTCDate()+off)-lon/15*36e5));
+  const ss=R.SearchRiseSet(R.Body.Sun,obs,-1,t0,1);if(!ss)return null;
+  const ms=R.SearchRiseSet(R.Body.Moon,obs,-1,ss.AddDays(-0.25),1.25);
+  let lag=ms?(ms.date-ss.date)/6e4:null;if(lag!==null&&lag>720)lag=null;
+  const P=(b,t)=>{const e=R.Equator(b,t,obs,true,true),h=R.Horizon(t,obs,e.ra,e.dec,null);return{alt:h.altitude,az:h.azimuth,dist:e.dist};};
+  const tb=lag>0?ss.AddDays(lag*4/9/1440):ss;
+  const m=P(R.Body.Moon,tb),s=P(R.Body.Sun,tb);let d=m.az-s.az;d=((d+540)%360)-180;
+  const sd=deg(Math.asin(1737.4/(m.dist*149597870.7)))*60;
+  const m0=P(R.Body.Moon,ss),s0=P(R.Body.Sun,ss);let d0=m0.az-s0.az;d0=((d0+540)%360)-180;
+  return{W:sd*(1-Math.cos(rad(sep(m.alt,s.alt,d)))),arcv:m.alt-s.alt,alt:m0.alt,elong:sep(m0.alt,s0.alt,d0),age:(ss.date-c)/36e5};
+}
+function runMap(){
+  fillEve();const my=++job;grid=[];
+  curT=Astronomy.MakeTime(new Date(+$("msel").value));curOff=+$("eve").value;
+  const pts=[];for(let i=0;i<NLA;i++)for(let j=0;j<NLO;j++)pts.push([LA0+i*ST,-180+j*ST]);
+  let n=0;
+  const step=()=>{
+    if(my!==job)return;
+    const end=Math.min(n+150,pts.length);
+    for(;n<end;n++){const p=pts[n];grid.push({r:calcAt(p[0],p[1],curT,curOff)});}
+    paint();
+    if(n<pts.length){$("mapstat").textContent=f("Drawing map… {0}%",Math.round(n/pts.length*100));setTimeout(step,0);}else note();
+  };
+  step();
+}
+function note(){const o=$("crit");$("mapstat").textContent=f(K[54],o.options[o.selectedIndex].text);}
+function paint(){
+  const g=$("map").getContext("2d"),cs=getComputedStyle(document.documentElement),k=$("crit").value;
+  const bg=cs.getPropertyValue("--bg"),ink=cs.getPropertyValue("--ink"),mut=cs.getPropertyValue("--muted"),line=cs.getPropertyValue("--line");
+  g.globalAlpha=1;g.fillStyle=bg;g.fillRect(0,0,CW,CH);
+  g.strokeStyle=line;g.lineWidth=1.5;g.beginPath();
+  for(let lo=-150;lo<=150;lo+=30){g.moveTo((lo+180)*S,0);g.lineTo((lo+180)*S,CH);}
+  for(let la=-60;la<=60;la+=30){g.moveTo(0,(TOP-la)*S);g.lineTo(CW,(TOP-la)*S);}
+  g.stroke();
+  if(grid.length===NLA*NLO){
+    const V=grid.map(c=>val(c.r,k)),A=grid.map(c=>c.r?1:-1);
+    const oc=document.createElement("canvas");oc.width=CW;oc.height=CH;
+    const og=oc.getContext("2d"),img=og.createImageData(CW,CH),d=img.data,C=new Uint8Array(CW*CH);
+    for(let y=0;y<CH;y++){
+      const la=TOP-(y+.5)/S;if(la<LA0||la>=LA0+ST*(NLA-1))continue;
+      const fi=(la-LA0)/ST,i=Math.floor(fi),ty=fi-i;
+      for(let x=0;x<CW;x++){
+        const fj=(x+.5)/S/ST,j=Math.min(Math.floor(fj),NLO-2),tx=fj-j;
+        const a=i*NLO+j,b=a+1,c=a+NLO,e=c+1;
+        const mn=Math.min(A[a],A[b],A[c],A[e]);
+        const v=mn<0?V[tx<.5?(ty<.5?a:c):(ty<.5?b:e)]:(V[a]*(1-tx)+V[b]*tx)*(1-ty)+(V[c]*(1-tx)+V[e]*tx)*ty;
+        C[y*CW+x]=klass(v,k)+1;
+      }
+    }
+    for(let p=0;p<CW*CH;p++){
+      const q=C[p];if(!q)continue;
+      let col=PAL[q-1];
+      if((C[p+2]&&C[p+2]!==q&&p%CW<CW-2)||(C[p+2*CW]&&C[p+2*CW]!==q))col=[255,255,255,200];
+      d[p*4]=col[0];d[p*4+1]=col[1];d[p*4+2]=col[2];d[p*4+3]=col[3];
+    }
+    og.putImageData(img,0,0);g.drawImage(oc,0,0);
+  }
+  paths();g.lineJoin="round";g.strokeStyle=ink;
+  g.globalAlpha=.3;g.lineWidth=1.2;g.stroke(PB);
+  g.globalAlpha=.8;g.lineWidth=2.2;g.stroke(PL);g.globalAlpha=1;
+  g.fillStyle=mut;g.font="24px system-ui,sans-serif";g.textAlign="center";
+  for(let lo=-120;lo<=120;lo+=60)g.fillText(lo+"°",(lo+180)*S,CH-6);
+  g.textAlign="left";
+  for(let la=60;la>=-30;la-=30)g.fillText(la+"°",6,(TOP-la)*S-5);
+  if(loc.lat<=80&&loc.lat>=-60){
+    const X=(loc.lon+180)*S,Y=(TOP-loc.lat)*S,R=X>CW-220,n=short();
+    g.beginPath();g.arc(X,Y,9,0,7);g.fillStyle="#fff";g.fill();g.lineWidth=4;g.strokeStyle="#14213d";g.stroke();
+    g.font="bold 26px system-ui,sans-serif";g.textAlign=R?"right":"left";
+    g.lineWidth=6;g.strokeStyle=bg;g.strokeText(n,X+(R?-15:15),Y+8);g.fillStyle=ink;g.fillText(n,X+(R?-15:15),Y+8);
+  }
+  updLoc();
+}
+function updLoc(){
+  const el=$("locv");if(!curT||!el)return;
+  let r=null;try{r=calcAt(loc.lat,loc.lon,curT,curOff);}catch(e){}
+  if(!r){el.className="locv na";el.textContent=f("{0}: no sunset at this location on that evening.",short());return;}
+  const q=rate(r,$("crit").value);
+  el.className="locv "+q.c;
+  el.innerHTML=f("{0}: {1} · moon age {2} · altitude {3}° · elongation {4}°","<b>"+short()+"</b>",q.l,hrs(r.age),r.alt.toFixed(1),r.elong.toFixed(1));
+}
+$("map").onclick=e=>{
+  if(!curT)return;
+  const b=$("map").getBoundingClientRect(),lo=(e.clientX-b.left)/b.width*360-180,la=80-(e.clientY-b.top)/b.height*140;
+  let r=null;try{r=calcAt(la,lo,curT,curOff);}catch(x){}
+  if(!r){$("mapstat").textContent=tr("No sunset at that spot on this evening.");return;}
+  $("mapstat").textContent=f("{0}°, {1}°: {2}. Moon age {3}, altitude {4}°, elongation {5}° at sunset.",la.toFixed(1),lo.toFixed(1),rate(r,$("crit").value).l,hrs(r.age),r.alt.toFixed(1),r.elong.toFixed(1));
+};
+$("msel").onchange=runMap;$("eve").onchange=runMap;
+const K2=["Forecast","Calendar","Generate calendar","Calendar grid","Table","Download CSV","Hijri year","Hijri month","Hijri day","Gregorian year","Gregorian month","Gregorian day","Day of week","Hijri months start on the predicted first day for {0} ({1}).","Enter a year between 1950 and 2050."];
+const V2={
+ur:["پیش گوئی","کیلنڈر","کیلنڈر بنائیں","کیلنڈر کی شکل","جدول","CSV ڈاؤن لوڈ کریں","ہجری سال","ہجری مہینہ","ہجری دن","عیسوی سال","عیسوی مہینہ","عیسوی دن","ہفتے کا دن","ہجری مہینے {0} ({1}) کے لیے پیش گوئی شدہ پہلے دن سے شروع ہوتے ہیں۔","سال 1950 اور 2050 کے درمیان درج کریں۔"],
+ar:["التوقعات","التقويم","أنشئ التقويم","عرض التقويم","جدول","تنزيل CSV","السنة الهجرية","الشهر الهجري","اليوم الهجري","السنة الميلادية","الشهر الميلادي","اليوم الميلادي","يوم الأسبوع","تبدأ الأشهر الهجرية في أول يوم متوقع لـ {0} ({1}).","أدخل سنة بين 1950 و 2050."],
+fa:["پیش‌بینی","تقویم","ساخت تقویم","نمای تقویم","جدول","دانلود CSV","سال قمری","ماه قمری","روز قمری","سال میلادی","ماه میلادی","روز میلادی","روز هفته","ماه‌های قمری از نخستین روز پیش‌بینی‌شده برای {0} ({1}) آغاز می‌شوند.","سالی بین 1950 و 2050 وارد کنید."]};
+for(const l in V2)K2.forEach((k,i)=>{DICT[l][k]=V2[l][i];});
+/* Occasions: [Hijri month, Hijri day, category, day type, English, Urdu, rule]. rule "" = every year on that Hijri date,
+   "lastfri" = last Friday of Ramadan, "YYYY-MM-DD" = fixed Gregorian date (eclipses). Rebuild with tools/make_occasions.py */
+const OCC=[[7,22,0,0,"Nazr/Niaz of Imam Jafar Sadiq (AS)","نذر امام جعفر صادق علیہ السلام",""],[7,23,0,2,"Imam Hasan (AS) was wounded","حضرت امام حسن علیہ السلام زخمی ہوئے",""],[7,24,0,0,"Victory of Khyber 7 AH","فتح جنگ خیبر ۷ھ",""],[7,25,1,2,"Martyrdom of Imam Musa Kazim (AS) (183 AH)","شہادت حضرت امام موسیٰ کاظم علیہ السلام (۱۸۳ھ)",""],[7,26,2,0,"Shab-e-Meraj of the Holy Prophet (SAWW)","شب معراج النبی ﷺ",""],[7,27,3,0,"Eid-e-Baisat (declaration of Prophethood) (SAWW)","عید بعثت رسول ﷺ",""],[7,28,0,2,"Imam Husain (AS) departs Madina for Makkah (60 AH)","امام حسین علیہ السلام کی مدینہ سے مکہ روانگی (۶۰ھ)",""],[8,1,4,0,"Birth of Bibi Zainab (SA) (5 AH)","ولادت حضرت بی بی زینب سلام اللہ علیہا (۵ھ)",""],[8,2,0,0,"Fasting in Ramadan made obligatory (2 AH)","ماہ رمضان کے روزے فرض ہوئے (۲ھ)",""],[8,3,4,0,"Birth of Imam Husain (AS) 4 AH","ولادت امام حسین علیہ السلام ۴ھ",""],[8,4,4,0,"Birth of Hazrat Abbas Alamdar (AS) (26 AH)","ولادت حضرت عباس علمدار علیہ السلام (۲۶ھ)",""],[8,5,4,0,"Birth of Imam Zainul Abideen (AS) (38 AH)","ولادت امام زین العابدین علیہ السلام (۳۸ھ)",""],[8,5,5,0,"Death of Bibi Fizza (SA)","وفات بی بی فضہ سلام اللہ علیہا",""],[8,7,4,0,"Birth of Hazrat Qasim ibn Hasan (AS)","ولادت حضرت قاسم ابن حسن علیہ السلام",""],[8,11,4,0,"Birth of Shahzada Ali Akbar (AS)","ولادت شہزادہ علی اکبر علیہ السلام",""],[8,14,2,0,"Shab-e-Barat (after the day ends)","شب برأت دن گزرنے کے بعد",""],[8,15,4,0,"Birth of Imam-e-Zamana (AS) 256 AH (as printed)","ولادت حضرت امام زمانہ علیہ السلام ۲۵۶ھ",""],[8,17,4,0,"Birth of Shahzada Ali Akbar (AS), per one narration","بروایت ولادت شہزادہ علی اکبر علیہ السلام",""],[8,18,6,0,"Urs of Hazrat Lal Shahbaz Qalandar","عرس حضرت شہباز قلندرؒ",""],[8,28,7,0,"Partial solar eclipse: begins 17:57, peak 19:04, ends 20:59","جزوی سورج گرہن: آغاز 17:57، عروج 19:04، اختتام 20:59","2027-02-06"],[9,1,0,0,"Revelation of the Scrolls (Suhuf) of Prophet Ibrahim (AS)","صحیفہ ابراہیم علیہ السلام نازل ہوا",""],[9,2,0,0,"Day Imam Raza (AS) was made heir-apparent (Wali-ahd)","امام رضا علیہ السلام کی ولی عہدی کا دن",""],[9,6,0,0,"Revelation of the Torah","توریت نازل ہوئی",""],[9,7,5,2,"Death of Bibi Fatima bint Asad","وفات حضرت بی بی فاطمہ بنت اسد",""],[9,10,5,2,"Death of Bibi Khadijatul Kubra (SA)","وفات حضرت بی بی خدیجۃ الکبریٰ سلام اللہ علیہا",""],[9,12,0,0,"Day of Mawakhat (Brotherhood) - the Holy Prophet (SAWW) declared Hazrat Ali (AS) his brother","روز مواخات - نبی اکرم ﷺ نے حضرت علیؑ کو اپنا بھائی قرار دیا",""],[9,12,0,0,"Battle (Ghazwa) of Tabuk 9 AH","غزوۂ تبوک ۹ ہجری",""],[9,13,7,2,"Partial lunar eclipse: begins 02:12, peak 04:12, ends 06:13","جزوی چاند گرہن: آغاز 02:12، عروج 04:12، اختتام 06:13","2027-02-21"],[9,14,1,2,"Martyrdom of Hazrat Ameer Mukhtar","شہادت حضرت امیر مختارؒ",""],[9,15,4,0,"Birth of Imam Hasan (AS) 3 AH","ولادت حضرت امام حسن علیہ السلام ۳ھ",""],[9,17,0,1,"Victory in the Battle of Badr 2 AH","فتح جنگ بدر ۲ھ",""],[9,18,0,0,"Revelation of the Zabur (Psalms)","زبور نازل ہوئی",""],[9,18,2,0,"Shab-e-Qadr","شب قدر",""],[9,19,0,2,"Hazrat Ali (AS) struck on the head","ضربت بر سر اقدس حضرت علی علیہ السلام",""],[9,21,1,3,"Martyrdom of Ameerul Momineen Hazrat Ali (AS)","شہادت امیر المومنین حضرت علی علیہ السلام",""],[9,22,2,0,"Shab-e-Qadr (after the day ends)","شب قدر دن گزرنے کے بعد",""],[9,23,0,0,"Revelation of the Holy Quran","نزول قرآن پاک",""],[9,25,3,0,"Jumu'atul Wida (last Friday of Ramadan)","جمعۃ الوداع","lastfri"],[9,25,3,0,"Youm-ul-Quds","یوم القدس","lastfri"],[10,1,3,0,"Eid-ul-Fitr","عید الفطر",""],[10,8,0,3,"Day of demolition of Jannat-ul-Baqi 1344 AH","یوم انہدام جنت البقیع ۱۳۴۴ھ",""],[10,10,0,0,"Start of the Major Occultation (Ghaybat-e-Kubra) 329 AH","آغاز غیبت کبریٰ ۳۲۹ھ",""],[10,14,0,0,"Miracle of the splitting of the moon (Shaqq-ul-Qamar)","معجزہ شق القمر",""],[10,14,0,0,"Revelation of the Injeel (Gospel)","انجیل نازل ہوئی",""],[10,15,1,2,"Martyrdom of Imam Jafar Sadiq (AS) 148 AH","شہادت حضرت امام جعفر صادق علیہ السلام ۱۴۸ھ",""],[10,17,1,2,"Martyrdom of Hazrat Hamza","شہادت حضرت حمزہؑ",""],[10,17,0,2,"Battle of Uhud 3 AH","فتح جنگ احد ۳ھ",""],[10,20,0,1,"Imam Musa Kazim (AS) imprisoned by Harun","حضرت امام موسیٰ کاظمؑ کو ہارون نے قید کیا",""],[10,25,1,2,"Martyrdom of Imam Jafar Sadiq (AS), per one narration, 148 AH","بروایت شہادت حضرت امام جعفر صادقؑ ۱۴۸ھ",""],[10,29,4,0,"Birth of Hazrat Abu Talib (AS)","ولادت حضرت ابو طالبؑ",""],[11,1,4,0,"Birth of Bibi Masooma-e-Qum (SA)","ولادت حضرت بی بی معصومہؑ قم",""],[11,5,0,0,"Prophets Ibrahim (AS) and Ismail (AS) laid the foundation of the Kaaba","حضرت ابراہیمؑ و حضرت اسماعیلؑ نے خانہ کعبہ کی بنیاد رکھی",""],[11,8,0,0,"Hajj made obligatory 8 AH","حج فرض ہوا ۸ھ",""],[11,11,4,0,"Birth of Imam Ali Raza (AS) 148 AH","ولادت حضرت امام علی رضاؑ ۱۴۸ھ",""],[11,19,8,0,"Request for Surah Fatiha (memorial)","التماس سورۃ فاتحہ",""],[11,20,8,1,"Late Syed Samad Hussain Rizvi","جناب سید صمد حسین رضوی (مرحوم)",""],[11,21,8,2,"Late Syed Ansar Hussain Wasti","سید انصار حسین واسطی (مرحوم)",""],[11,23,1,2,"Martyrdom of Imam Ali Raza (AS), per one narration, 203 AH","بروایت شہادت امام علی رضاؑ ۲۰۳ھ",""],[11,25,4,0,"Birth of Prophets Ibrahim (AS) and Isa (AS)","ولادت حضرت ابراہیمؑ و حضرت عیسیٰؑ",""],[11,25,3,0,"Eid-e-Dahwul Arz","عید دحو الارض",""],[11,29,1,2,"Martyrdom of Imam Muhammad Taqi (AS) 220 AH","شہادت حضرت امام محمد تقیؑ ۲۲۰ھ",""],[12,1,0,0,"Nikah of Bibi Fatima Zahra (SA) 2 AH","عقد بی بی فاطمہ زہرا سلام اللہ علیہا ۲ھ",""],[12,3,0,2,"Repentance of Prophet Adam (AS) accepted","حضرت آدمؑ کی توبہ قبول ہوئی",""],[12,5,5,2,"Death of Hazrat Abuzar Ghaffari","وفات حضرت ابوذر غفاریؓ",""],[12,7,1,2,"Martyrdom of Imam Muhammad Baqir (AS) 114 AH","شہادت حضرت امام محمد باقرؑ ۱۱۴ھ",""],[12,8,0,3,"Imam Husain (AS) departs from Makkah","مکہ سے حضرت امام حسینؑ کا سفر",""],[12,9,1,2,"Martyrdom of Hazrat Muslim bin Aqeel and Hani ibn Urwa","شہادت حضرت مسلمؑ بن عقیلؑ و ہانیؓ ابن عروہ",""],[12,9,3,2,"Youm-e-Arafah","یوم عرفہ",""],[12,10,3,0,"Eid-ul-Adha","عید الاضحیٰ",""],[12,12,1,2,"Martyrdom of the children of Muslim bin Aqeel","شہادت طفلانِ مسلمؑ بن عقیلؑ",""],[12,15,4,0,"Birth of Imam Ali Naqi (AS)","ولادت حضرت امام علی نقیؑ",""],[12,16,1,2,"Martyrdom/Demise of Bibi Zainab (SA), per one account","بقول شہادت حضرت بی بی زینب سلام اللہ علیہا",""],[12,18,3,0,"Eid-e-Ghadeer 10 AH","عید غدیر ۱۰ھ",""],[12,19,2,0,"Night of Rukhsati of Bibi Fatima Zahra (SA)","شب رخصتی بی بی فاطمہ زہرا سلام اللہ علیہا",""],[12,22,1,2,"Martyrdom of Maytham Tammar","شہادت میثمؓ تمار",""],[12,22,6,2,"Urs of Hazrat Abdullah Shah Ghazi","عرس حضرت عبداللہ شاہ غازیؒ",""],[12,24,3,0,"Eid-e-Mubahila 10 AH","عید مباہلہ ۱۰ھ",""],[12,24,4,0,"Birth of Bibi Sakina (SA), per one narration","بروایت ولادت بی بی سکینہ سلام اللہ علیہا",""],[1,1,0,2,"Start of mourning days (Ayyam-e-Aza) 1449 AH","آغاز ایام عزا ۱۴۴۹ھ",""],[1,2,0,2,"Imam Husain (AS) arrived in Karbala","حضرت امام حسین علیہ السلام کربلا تشریف لائے",""],[1,7,0,3,"Water cut off from Imam Husain's (AS) caravan","قافلۂ حسینیؑ پر پانی بند ہوا",""],[1,9,2,3,"Shab-e-Ashura","شبِ عاشورہ",""],[1,10,1,3,"Youm-e-Ashura: Martyrdom of Imam Husain (AS), companions and family 61 AH","یوم عاشورہ، شہادت امام حسینؑ و انصار و اقرباء ۶۱ھ",""],[1,11,0,3,"Captives of Karbala depart for Kufa","روانگی اسیرانِ کربلا بطرف کوفہ",""],[1,12,0,3,"Soyem (3rd day) of the Martyrs of Karbala","سوئم شہدائے کربلا",""],[1,18,0,0,"Change of Qibla towards the Kaaba 2 AH","تبدیلیٔ قبلہ بجانب خانہ کعبہ ۲ھ",""],[1,25,1,3,"Martyrdom of Imam Zainul Abideen (AS) 95 AH","شہادت امام زین العابدینؑ ۹۵ھ",""],[2,1,0,3,"Entry of the Ahl-e-Haram into the court of Yazid","داخلہ اہل حرم دربار یزید لعین",""],[2,2,1,2,"Martyrdom of Hazrat Zaid Shaheed","شہادت حضرت زید شہیدؒ",""],[2,6,1,2,"Martyrdom of Bibi Sakina (SA), per one account, 61 AH","بقول شہادت بی بی سکینہ سلام اللہ علیہا ۶۱ھ",""],[2,7,4,0,"Birth of Imam Musa Kazim (AS) 128 AH","ولادت حضرت امام موسیٰ کاظمؑ ۱۲۸ھ",""],[2,9,1,2,"Martyrdom of Ammar ibn Yasir, Battle of Siffin 38 AH","شہادت عمارؓ ابن یاسرؓ، جنگ صفین ۳۸ھ",""],[2,11,5,0,"Death of Owais Qarni","وفات اویس قرنیؒ",""],[2,13,1,2,"Martyrdom of Bibi Sakina (SA) 61 AH","شہادت بی بی سکینہ سلام اللہ علیہا ۶۱ھ",""],[2,13,5,2,"Death of Hazrat Salman Farsi 35 AH","وفات حضرت سلمان فارسیؓ ۳۵ھ",""],[2,13,7,2,"Partial lunar eclipse: begins 20:54, peak 21:03, ends 00:09","جزوی چاند گرہن: آغاز 20:54، عروج 21:03، اختتام 00:09","2027-07-18"],[2,14,1,2,"Martyrdom of Hazrat Muhammad bin Abi Bakr","شہادت حضرت محمد بن ابی بکرؓ",""],[2,14,6,2,"Urs of Shah Abdul Latif Bhittai","عرس شاہ عبداللطیف بھٹائی",""],[2,17,1,2,"Martyrdom of Imam Ali Raza (AS) 203 AH","شہادت امام علی رضا علیہ السلام ۲۰۳ھ",""],[2,20,0,3,"Chehlum (Arbaeen) of Imam Husain (AS) and the Martyrs of Karbala","چہلم حضرت امام حسین علیہ السلام و شہیدان کربلاؑ",""],[2,24,1,2,"Martyrdom/Demise of Bibi Zainab (SA), per one account","بقول شہادت حضرت بی بی زینب سلام اللہ علیہا",""],[2,28,5,2,"Death of the Holy Prophet (SAWW) 11 AH","وفات رسول خدا ﷺ ۱۱ھ",""],[2,28,1,2,"Martyrdom of Imam Hasan (AS) 50 AH","شہادت حضرت امام حسنؑ ۵۰ھ",""],[2,28,7,2,"Solar eclipse (Karachi): begins 13:03, peak 14:43, ends 15:57","سورج گرہن (کراچی): آغاز 13:03، عروج 14:43، اختتام 15:57","2027-08-02"],[3,6,5,2,"Death of Bibi Umme Rubab (SA)","وفات حضرت بی بی امِ رباب سلام اللہ علیہا",""],[3,8,1,2,"Martyrdom of Imam Hasan Askari (AS) 260 AH","شہادت امام حسن عسکری علیہ السلام ۲۶۰ھ",""],[3,9,3,0,"Eid-e-Shuja","عید شجاع",""],[3,9,3,0,"Eid-e-Zahra (SA)","عید زہرا سلام اللہ علیہا",""],[3,12,3,0,"Eid Milad-un-Nabi (SAWW)","عید میلاد النبی ﷺ",""],[3,14,7,0,"Total lunar eclipse: begins 10:24, peak 12:13, ends 14:03","مکمل چاند گرہن: آغاز 10:24، عروج 12:13، اختتام 14:03","2027-08-17"],[3,17,4,0,"Birth of the Holy Prophet (SAWW) and Imam Jafar Sadiq (AS) 83 AH","ولادت رسول خدا ﷺ و امام جعفر صادقؑ ۸۳ھ",""],[3,18,4,0,"Birth of Bibi Umme Kulsoom (SA)","ولادت حضرت بی بی ام کلثوم سلام اللہ علیہا",""],[3,26,5,2,"Death of Hazrat Abu Talib (AS)","وفات حضرت ابو طالب علیہ السلام",""],[4,10,4,0,"Birth of Imam Hasan Askari (AS) 232 AH","ولادت امام حسن عسکری علیہ السلام ۲۳۲ھ",""],[4,12,1,2,"Martyrdom of Bibi Masooma-e-Qum (SA)","شہادت بی بی معصومہ قم سلام اللہ علیہا",""],[5,5,4,0,"Birth of Bibi Zainab (SA), per one narration","بروایت ولادت بی بی زینب سلام اللہ علیہا",""],[5,7,1,2,"Martyrdom of Hazrat Jafar Tayyar, Battle of Mutah 8 AH","شہادت حضرت جعفر طیارؓ، جنگ موتہ ۸ھ",""],[5,13,1,2,"Martyrdom of Janab-e-Syeda Fatima Zahra (SA) 11 AH","شہادت جناب سیدہ سلام اللہ علیہا ۱۱ھ",""],[5,15,4,0,"Birth of Imam Zainul Abideen (AS) 38 AH","ولادت امام زین العابدینؑ ۳۸ھ",""],[6,3,1,2,"Martyrdom of Janab-e-Syeda Fatima Zahra (SA) 11 AH","شہادت جناب سیدہ سلام اللہ علیہا ۱۱ھ",""],[6,7,6,0,"Urs of Bibi Pak Daman (Lahore)","عرس بی بی پاک دامن (لاہور)",""],[6,10,0,0,"Victory in the Battle of Jamal 36 AH","فتح جنگ جمل ۳۶ھ",""],[6,13,5,2,"Death of Janab Ummul Baneen (SA), mother of Hazrat Abbas (AS)","وفات جناب ام البنین سلام اللہ علیہا والدہ حضرت عباسؑ",""],[6,20,4,0,"Birth of Janab-e-Syeda Fatima Zahra (SA), 5th year of Baisat","ولادت جناب سیدہ سلام اللہ علیہا ۵ بعثت",""],[6,22,0,0,"Nazr/Niaz of Imam Hasan (AS)","نذر امام حسن علیہ السلام",""],[7,1,4,0,"Birth of Imam Muhammad Baqir (AS) 57 AH","ولادت امام محمد باقر علیہ السلام ۵۷ھ",""],[7,3,1,2,"Martyrdom of Imam Ali Naqi (AS) 254 AH","شہادت امام علی نقی علیہ السلام ۲۵۴ھ",""],[7,5,4,0,"Birth of Imam Ali Naqi (AS) 214 AH","ولادت امام علی نقی علیہ السلام ۲۱۴ھ",""],[7,9,4,0,"Birth of Hazrat Ali Asghar (AS) 60 AH","ولادت حضرت علی اصغر علیہ السلام ۶۰ھ",""],[7,10,4,0,"Birth of Imam Muhammad Taqi (AS) 195 AH","ولادت حضرت امام محمد تقی علیہ السلام ۱۹۵ھ",""],[7,13,4,0,"Birth of Ameerul Momineen Hazrat Ali (AS)","ولادت امیر المومنین حضرت علی علیہ السلام",""],[7,15,1,2,"Martyrdom/Demise of Bibi Zainab (SA), per one account","بقول شہادت حضرت بی بی زینب سلام اللہ علیہا",""],[7,15,0,2,"Amal-e-Umme Dawood","عمل ام داؤد",""],[7,18,5,2,"Death of Hazrat Ibrahim, son of the Holy Prophet (SAWW)","وفات حضرت ابراہیمؑ فرزند پیغمبر اکرم ﷺ",""],[7,20,4,0,"Birth of Bibi Sakina bint Imam Husain (AS)","ولادت بی بی سکینہ بنت امام حسینؑ",""]];
+const OCAT=["Historic / Religious Event","Martyrdom (Shahadat)","Holy Night","Eid / Special Day","Birth Anniversary (Wiladat)","Death Anniversary (Wafat)","Urs","Eclipse","Memorial"];
+const OTYP=["Nek (Auspicious)","Miyana (Moderate)","Nahs (Inauspicious)","Nahs-e-Akbar (Highly inauspicious)"],OTS=["Nek","Miyana","Nahs","Nahs-e-Akbar"],OTC=["nek","miy","nahs","akbar"];
+const K3=[...OCAT,...OTYP,...OTS,"Occasion","Shaded days carry occasions. Hover over or tap a day to read them. Occasions follow the predicted Hijri dates; eclipses stay on their actual date."];
+const V3={
+ur:["تاریخی / مذہبی واقعہ","شہادت","مقدس رات","عید / خاص دن","ولادت","وفات","عرس","گرہن","برسی / یادگار","نیک (مبارک)","میانہ (درمیانہ)","نحس (نامبارک)","نحسِ اکبر (انتہائی نامبارک)","نیک","میانہ","نحس","نحسِ اکبر","مناسبت","رنگین دنوں میں مناسبتیں درج ہیں۔ پڑھنے کے لیے دن پر ماؤس لائیں یا ٹیپ کریں۔ مناسبتیں پیش گوئی شدہ ہجری تاریخوں کے مطابق ہیں؛ گرہن اپنی اصل تاریخ پر دکھائے گئے ہیں۔"],
+ar:["حدث تاريخي / ديني","شهادة","ليلة مباركة","عيد / يوم خاص","ذكرى الولادة","ذكرى الوفاة","عرس","كسوف / خسوف","ذكرى","سعد (مبارك)","متوسط","نحس (غير مبارك)","نحس أكبر (شديد النحس)","سعد","متوسط","نحس","نحس أكبر","المناسبة","الأيام الملوّنة فيها مناسبات. مرّر المؤشر فوق اليوم أو المسه لقراءتها. تتبع المناسبات التواريخ الهجرية المتوقعة؛ أما الكسوف والخسوف فيظهران في تاريخهما الفعلي."],
+fa:["رویداد تاریخی / مذهبی","شهادت","شب مقدس","عید / روز ویژه","ولادت","وفات","عرس","گرفتگی (کسوف / خسوف)","یادبود","نیک (مبارک)","میانه","نحس","نحس اکبر (بسیار نحس)","نیک","میانه","نحس","نحس اکبر","مناسبت","روزهای رنگی مناسبت دارند. برای خواندن، نشانگر را روی روز ببرید یا روی آن بزنید. مناسبت‌ها از تاریخ‌های قمری پیش‌بینی‌شده پیروی می‌کنند؛ کسوف و خسوف در تاریخ واقعی خود نشان داده می‌شوند."]};
+for(const l in V3){if(V3[l].length!==K3.length)console.error("i18n length K3",l);K3.forEach((k,i)=>{DICT[l][k]=V3[l][i];});}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function attachOcc(out,st){
+  const idx={};out.forEach(r=>{r.oc=[];r.ty=-1;idx[r.d]=r;});
+  const lf=[];st.forEach((s,i)=>{if(s.m===9&&st[i+1]){let d=st[i+1].d-1;while(new Date(d*864e5).getUTCDay()!==5)d--;lf.push(d);}});
+  OCC.forEach(o=>{
+    const g=o[6];
+    if(g==="lastfri")lf.forEach(d=>{if(idx[d])idx[d].oc.push(o);});
+    else if(g){const r=idx[Date.UTC(+g.slice(0,4),+g.slice(5,7)-1,+g.slice(8,10))/864e5];if(r)r.oc.push(o);}
+    else out.forEach(r=>{if(r.hm===o[0]&&r.hd===o[1])r.oc.push(o);});
+  });
+  out.forEach(r=>{if(r.oc.length)r.ty=(r.oc.find(o=>!o[6])||r.oc[0])[3];});
+}
+const ocLines=(o,sep)=>lang==="en"?[o[4],o[5]]:[o[5],o[4]];
+function occHtml(r){
+  let h=`<div class="ph">${dayOf(r.d,{weekday:"long",day:"numeric",month:"long",year:"numeric"})} · ${r.hd} ${hname(r.hm)} ${r.hy} ${tr("AH")}</div>`;
+  r.oc.forEach(o=>{const[a,b]=ocLines(o);h+=`<div class="pi"><span class="tb ${OTC[o[3]]}">${esc(tr(OTS[o[3]]))}</span> <span class="pc">${esc(tr(OCAT[o[2]]))}</span><div class="pa" dir="auto">${esc(a)}</div><div class="pb" dir="auto">${esc(b)}</div></div>`;});
+  return h;
+}
+const occAria=r=>r.oc.map(o=>ocLines(o)[0]+" ("+tr(OTS[o[3]])+")").join("; ");
+let popPin=null;
+function popShow(cell,pin){
+  const r=calData&&calData.out.find(x=>x.d===+cell.dataset.d);if(!r||!r.oc.length)return;
+  const p=$("occpop");p.innerHTML=occHtml(r);p.classList.add("on");popPin=pin?cell:null;
+  const b=cell.getBoundingClientRect(),w=p.offsetWidth,hh=p.offsetHeight,vw=document.documentElement.clientWidth,vh=window.innerHeight;
+  let x=Math.min(Math.max(8,b.left+b.width/2-w/2),vw-w-8),y=b.bottom+6;if(y+hh>vh-8)y=Math.max(8,b.top-hh-6);
+  p.style.left=x+"px";p.style.top=y+"px";
+}
+function popHide(force){if(popPin&&!force)return;popPin=null;$("occpop").classList.remove("on");}
+let calData=null,calMode="grid";
+const dayOf=(d,o)=>fU(new Date(d*864e5),o),hname=m=>HMX[lang][m-1]||"?";
+function calRefresh(){if(!$("p-cal").hidden)genCal();}
+function genCal(){
+  const Y=parseInt($("cy").value,10);
+  if(!(Y>=1950&&Y<=2050)){$("calnote").textContent=tr(K2[14]);return;}
+  const rows=compute(new Date(Y-1,10,1),new Date(Y+1,1,28)),k=$("crit").value;
+  const fmt=new Intl.DateTimeFormat("en-CA",{timeZone:loc.tz,year:"numeric",month:"2-digit",day:"2-digit"}),st=[];
+  rows.forEach(r=>{
+    const vis=!r.none&&(rate(r,k).c==="easy"||rate(r,k).c==="vis"),p=fmt.format(new Date((r.ss||r.nm).getTime()+(r.ss&&vis?1:2)*864e5)).split("-");
+    let m=0,y=0;_hf.formatToParts(new Date(r.nm.getTime()+15*864e5)).forEach(x=>{if(x.type==="month")m=parseInt(x.value,10);if(x.type==="year"||x.type==="relatedYear")y=parseInt(x.value,10);});
+    st.push({d:Date.UTC(+p[0],+p[1]-1,+p[2])/864e5,m,y});
+  });
+  st.sort((a,b)=>a.d-b.d);
+  const out=[],a=Date.UTC(Y,0,1)/864e5,z=Date.UTC(Y,11,31)/864e5;let si=0;
+  for(let d=a;d<=z;d++){while(si+1<st.length&&st[si+1].d<=d)si++;out.push({d,hd:d-st[si].d+1,hm:st[si].m,hy:st[si].y});}
+  attachOcc(out,st);calData={Y,out};drawCal();
+}
+function drawCal(){
+  const c=calData;if(!c)return;
+  const o=$("crit");$("calnote").textContent=f(K2[13],short(),o.options[o.selectedIndex].text);
+  $("cview").textContent=tr(calMode==="grid"?"Table":"Calendar grid");
+  const g=d=>new Date(d*864e5).getUTCDate();
+  popHide(true);
+  const olg=`<div class="olg"><span class="hint">${esc(tr(K3[18]))}</span>`+OTYP.map((t,i)=>`<span><i class="${OTC[i]}"></i>${esc(tr(t))}</span>`).join("")+"</div>";
+  const ocCls=r=>r.oc.length?" oc "+OTC[r.ty]:"";
+  if(calMode==="table"){
+    let h=olg+'<div class="tablebox"><table class="ctab"><thead><tr>'+[6,7,8,9,10,11,12].map(i=>"<th>"+tr(K2[i])+"</th>").join("")+"<th>"+tr("Occasion")+"</th></tr></thead><tbody>";
+    c.out.forEach(r=>{
+      const oc=r.oc.map(o=>{const[a,b]=ocLines(o);return `<div class="oe"><span class="tb ${OTC[o[3]]}">${esc(tr(OTS[o[3]]))}</span> <span dir="auto">${esc(a)}</span><span class="ob" dir="auto">${esc(b)}</span></div>`;}).join("");
+      h+=`<tr class="${r.hd===1?"ms":""}${ocCls(r)}"><td class="n">${r.hy}</td><td>${hname(r.hm)}</td><td class="n">${r.hd}</td><td class="n">${c.Y}</td><td>${dayOf(r.d,{month:"long"})}</td><td class="n">${g(r.d)}</td><td>${dayOf(r.d,{weekday:"long"})}</td><td class="occ">${oc}</td></tr>`;});
+    $("calout").innerHTML=h+"</tbody></table></div>";return;
+  }
+  const wds=[...Array(7)].map((_,i)=>fU(new Date(Date.UTC(2023,0,1+i)),{weekday:"short"}));
+  let h=olg+'<div class="cgrid">';
+  for(let mo=0;mo<12;mo++){
+    const days=c.out.filter(r=>new Date(r.d*864e5).getUTCMonth()===mo),a=days[0],z=days[days.length-1];
+    const lab=x=>hname(x.hm)+" "+x.hy,rng=lab(a)===lab(z)?lab(a):lab(a)+" – "+lab(z);
+    h+=`<div class="cmon"><h3>${dayOf(a.d,{month:"long"})} ${c.Y}</h3><div class="hj">${rng} ${tr("AH")}</div><div class="cdays">`+wds.map(w=>`<div class="wd">${w}</div>`).join("");
+    for(let i=0;i<new Date(a.d*864e5).getUTCDay();i++)h+='<div class="cd empty"></div>';
+    days.forEach(r=>{h+=`<div class="cd${r.hd===1?" ms":""}${ocCls(r)}"${r.oc.length?` tabindex="0" role="button" data-d="${r.d}" aria-label="${esc(g(r.d)+": "+occAria(r))}"`:""}><b>${g(r.d)}</b><span>${r.hd}</span>${r.hd===1?"<em>"+hname(r.hm)+"</em>":""}</div>`;});
+    h+="</div></div>";
+  }
+  $("calout").innerHTML=h+"</div>";
+}
+function csvText(){
+  const E="en-GB",rows=[["Hijri Year","Hijri Month","Hijri Month No.","Hijri Day","Gregorian Year","Gregorian Month","Gregorian Month No.","Gregorian Day","Day of Week","Occasion (English)","Occasion (Urdu)","Category","Day Type"]];
+  calData.out.forEach(r=>{const d=new Date(r.d*864e5);rows.push([r.hy,HMX.en[r.hm-1],r.hm,r.hd,calData.Y,d.toLocaleDateString(E,{month:"long",timeZone:"UTC"}),d.getUTCMonth()+1,d.getUTCDate(),d.toLocaleDateString(E,{weekday:"long",timeZone:"UTC"}),r.oc.map(o=>o[4]).join(" | "),r.oc.map(o=>o[5]).join(" | "),r.oc.map(o=>OCAT[o[2]]).join(" | "),r.oc.length?OTYP[r.ty]:""]);});
+  const q=v=>/[",\r\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
+  return rows.map(r=>r.map(q).join(",")).join("\r\n");
+}
+async function saveCsv(name,text){
+  let dl=null;try{dl=window.claude?await claude.use("downloads"):null;}catch(e){}
+  if(dl){try{await dl.save({filename:name,data:text});}catch(e){}return;}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+text],{type:"text/csv"}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+function tab(n){const c=n==="cal";$("p-forecast").hidden=c;$("p-cal").hidden=!c;$("tab-forecast").classList.toggle("on",!c);$("tab-cal").classList.toggle("on",c);if(c)genCal();else paint();}
+$("cy").value=Math.min(2050,Math.max(1950,now.getFullYear()));
+$("tab-forecast").onclick=()=>tab("forecast");$("tab-cal").onclick=()=>tab("cal");
+$("cgo").onclick=genCal;$("cy").onkeydown=e=>{if(e.key==="Enter")genCal();};
+$("cview").onclick=()=>{calMode=calMode==="grid"?"table":"grid";drawCal();};
+{const co=$("calout"),oc=e=>e.target.closest&&e.target.closest(".cd.oc");
+co.addEventListener("mouseover",e=>{const c=oc(e);if(c&&!popPin)popShow(c,false);});
+co.addEventListener("mouseout",e=>{const c=oc(e);if(c&&!c.contains(e.relatedTarget))popHide(false);});
+co.addEventListener("click",e=>{const c=oc(e);if(!c)return;e.stopPropagation();if(popPin===c)popHide(true);else popShow(c,true);});
+co.addEventListener("focusin",e=>{const c=oc(e);if(c)popShow(c,false);});
+co.addEventListener("focusout",()=>popHide(false));
+co.addEventListener("keydown",e=>{const c=oc(e);if(c&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(popPin===c)popHide(true);else popShow(c,true);}});
+document.addEventListener("click",e=>{if(!e.target.closest("#occpop"))popHide(true);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")popHide(true);});
+window.addEventListener("scroll",()=>popHide(true),{passive:true});window.addEventListener("resize",()=>popHide(true));}
+$("ccsv").onclick=()=>{if(!calData)genCal();if(calData)saveCsv("hijri-calendar-"+calData.Y+".csv",csvText());};
+$("lang").value=lang;$("lang").onchange=e=>setLang(e.target.value);
+setLang(lang);
+$("next").textContent=tr("Loading the sky…");$("status").textContent=tr("Calculating…");
+if(typeof Astronomy==="undefined"){$("status").textContent=tr("The astronomy library didn’t load. Check your connection and reload.");$("next").textContent=tr("Unavailable");}
+else load();
+</script>
+</body>
+</html>
