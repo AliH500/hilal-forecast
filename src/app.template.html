@@ -1,3 +1,36 @@
+
+<script>
+(function () {
+  const key = "hilal_forecaster_visit_recorded";
+
+  // Count only once per browser session.
+  if (sessionStorage.getItem(key)) return;
+
+  fetch("/hilal-forecaster/api/visit", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({})
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error("Visit tracking failed");
+    }
+
+    return response.json();
+  })
+  .then(data => {
+    if (data.recorded) {
+      sessionStorage.setItem(key, "1");
+    }
+  })
+  .catch(error => {
+    console.error("Hilal Forecaster analytics:", error);
+  });
+})();
+</script>
+
 <body>
 <header class="hero"><div class="wrap">
 <div class="langrow"><select id="theme" aria-label="Colour theme"><option value="navy" data-t>Classic Navy</option><option value="emerald" data-t>Emerald &amp; Gold</option><option value="lapis" data-t>Lapis &amp; Turquoise</option><option value="sand" data-t>Sandstone Dusk</option></select><select id="lang" aria-label="Language"><option value="en">English</option><option value="ur">اردو</option><option value="ar">العربية</option><option value="fa">فارسی</option></select></div>
