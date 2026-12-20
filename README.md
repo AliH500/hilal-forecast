@@ -35,6 +35,10 @@ Special occasions from the Hijri events workbook are attached to their Hijri mon
 - CSV: adds Occasion (English), Occasion (Urdu), Category and Day Type columns.
 - Eclipses are one-off events and stay on their actual Gregorian date. Jumu'atul Wida and Youm-ul-Quds move to the last Friday of Ramadan each year.
 
+## Layout and themes
+- Each tab has its own toolbar. Location, criterion, "Use my location" and "Enter coordinates" appear in whichever tab is open, because both the forecast and the calendar depend on them. The forecast's "Year (AD)" filter appears only on the Forecast tab; the Calendar tab has its own year box.
+- A theme menu next to the language menu offers Classic Navy (default), Emerald & Gold, Lapis & Turquoise and Sandstone Dusk. Each theme has a dark-mode version, and the browser remembers the choice. Theme colours are CSS variables under `:root[data-palette="..."]` in `src/head.html`.
+
 ## Languages
 English, Urdu, Arabic and Persian (right-to-left). Strings are in the `K` list and the `V` object near the top of the script; each language array must stay the same length and order as `K`.
 

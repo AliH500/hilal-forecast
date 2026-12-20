@@ -1,17 +1,19 @@
 <body>
 <header class="hero"><div class="wrap">
-<div class="langrow"><select id="lang" aria-label="Language"><option value="en">English</option><option value="ur">اردو</option><option value="ar">العربية</option><option value="fa">فارسی</option></select></div>
-<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="#1b2750"/><path id="crescent" d="" fill="#f3d98b"/></svg>
+<div class="langrow"><select id="theme" aria-label="Colour theme"><option value="navy" data-t>Classic Navy</option><option value="emerald" data-t>Emerald &amp; Gold</option><option value="lapis" data-t>Lapis &amp; Turquoise</option><option value="sand" data-t>Sandstone Dusk</option></select><select id="lang" aria-label="Language"><option value="en">English</option><option value="ur">اردو</option><option value="ar">العربية</option><option value="fa">فارسی</option></select></div>
+<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="#1b2750" class="disc"/><path id="crescent" d="" fill="#f3d98b"/></svg>
 <div><h1 data-t>Hilal forecast</h1><div class="next" id="next"></div></div>
 </div></header>
 
-<section class="controls"><div class="wrap">
+
+<nav class="tabs"><div class="wrap"><button class="tab on" id="tab-forecast" type="button" data-t>Forecast</button><button class="tab" id="tab-cal" type="button" data-t>Calendar</button></div></nav>
+<main id="p-forecast"><div class="wrap">
+<section class="toolbar" id="fbar"><div class="locslot" id="fslot"><div id="locctl" class="locctl">
 <label><span data-t>Location</span><select id="city" aria-label="Location"></select></label>
 <label><span data-t>Visibility criterion</span><select id="crit" aria-label="Visibility criterion">
 <option value="yallop">Yallop (1997)</option>
 <option value="odeh">Odeh (2004)</option>
 <option value="mabims" data-t>MABIMS (alt ≥ 3°, elongation ≥ 6.4°)</option></select></label>
-<label><span data-t>Year (AD)</span><select id="year" aria-label="Year"></select></label>
 <button class="ghost" id="locate" type="button" data-t>Use my location</button>
 <button class="ghost" id="toggleCustom" type="button" data-t>Enter coordinates</button>
 <div class="custom" id="custom">
@@ -19,10 +21,9 @@
 <label><span data-t>Longitude (−180 to 180)</span><input id="lon" type="number" step="0.01" min="-180" max="180" placeholder="67.01"></label>
 <button id="apply" type="button" data-t>Show forecast</button>
 </div>
-</div></section>
-
-<nav class="tabs"><div class="wrap"><button class="tab on" id="tab-forecast" type="button" data-t>Forecast</button><button class="tab" id="tab-cal" type="button" data-t>Calendar</button></div></nav>
-<main id="p-forecast"><div class="wrap">
+</div></div>
+<label><span data-t>Year (AD)</span><select id="year" aria-label="Year"></select></label>
+</section>
 <section class="mapcard"><h2 data-t>Visibility map</h2>
 <div class="mapctl"><label><span data-t>Islamic month (AH), starting after this new moon</span><select id="msel"></select></label>
 <label><span data-t>Evening (local sunset on this date)</span><select id="eve"></select></label></div>
@@ -37,6 +38,7 @@
 <div class="legend"><span class="easy">● <span data-t>Easily visible</span></span><span class="vis">● <span data-t>Visible (good conditions)</span></span><span class="opt">● <span data-t>Optical aid needed</span></span><span class="no">● <span data-t>Not visible</span></span></div>
 </div></main>
 <main id="p-cal" hidden><div class="wrap">
+<section class="toolbar"><div class="locslot" id="cslot"></div></section>
 <div class="calbar"><label><span data-t>Year (AD)</span><input id="cy" type="number" min="1950" max="2050" step="1"></label>
 <button id="cgo" type="button" data-t>Generate calendar</button>
 <button class="ghost" id="cview" type="button"></button>
@@ -427,7 +429,7 @@ async function saveCsv(name,text){
   if(dl){try{await dl.save({filename:name,data:text});}catch(e){}return;}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+text],{type:"text/csv"}));a.download=name;document.body.appendChild(a);a.click();a.remove();
 }
-function tab(n){const c=n==="cal";$("p-forecast").hidden=c;$("p-cal").hidden=!c;$("tab-forecast").classList.toggle("on",!c);$("tab-cal").classList.toggle("on",c);if(c)genCal();else paint();}
+function tab(n){const c=n==="cal";$(c?"cslot":"fslot").appendChild($("locctl"));$("p-forecast").hidden=c;$("p-cal").hidden=!c;$("tab-forecast").classList.toggle("on",!c);$("tab-cal").classList.toggle("on",c);if(c)genCal();else paint();}
 $("cy").value=Math.min(2050,Math.max(1950,now.getFullYear()));
 $("tab-forecast").onclick=()=>tab("forecast");$("tab-cal").onclick=()=>tab("cal");
 $("cgo").onclick=genCal;$("cy").onkeydown=e=>{if(e.key==="Enter")genCal();};
@@ -443,6 +445,13 @@ document.addEventListener("click",e=>{if(!e.target.closest("#occpop"))popHide(tr
 document.addEventListener("keydown",e=>{if(e.key==="Escape")popHide(true);});
 window.addEventListener("scroll",()=>popHide(true),{passive:true});window.addEventListener("resize",()=>popHide(true));}
 $("ccsv").onclick=()=>{if(!calData)genCal();if(calData)saveCsv("hijri-calendar-"+calData.Y+".csv",csvText());};
+const K4=["Classic Navy","Emerald & Gold","Lapis & Turquoise","Sandstone Dusk"];
+const V4={ur:["کلاسک نیلا","زمرد و سونا","لاجورد و فیروزہ","ریتیلی شام"],ar:["الأزرق الكلاسيكي","الزمرد والذهب","اللازورد والفيروز","غسق الرمال"],fa:["سرمه‌ای کلاسیک","زمرد و طلا","لاجورد و فیروزه","غروب ماسه‌ای"]};
+for(const l in V4)K4.forEach((k,i)=>{DICT[l][k]=V4[l][i];});
+const PALS=["navy","emerald","lapis","sand"];
+function setPal(v){if(!PALS.includes(v))v="navy";document.documentElement.dataset.palette=v;$("theme").value=v;try{localStorage.setItem("palette",v);}catch(e){}if(curT||grid.length)paint();}
+{let v="navy";try{v=localStorage.getItem("palette")||"navy";}catch(e){}setPal(v);}
+$("theme").onchange=e=>setPal(e.target.value);
 $("lang").value=lang;$("lang").onchange=e=>setLang(e.target.value);
 setLang(lang);
 $("next").textContent=tr("Loading the sky…");$("status").textContent=tr("Calculating…");
