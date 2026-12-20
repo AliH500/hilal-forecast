@@ -9,7 +9,8 @@
     "binding": "ASSETS",
     "base_path": "/hilal-forecaster",
     "run_worker_first": [
-      "/hilal-forecaster/api/*"
+    "/hilal-forecaster/api/*",
+    "/hilal-forecaster/admin*"
     ]
   },
   "d1_databases": [
