@@ -173,7 +173,11 @@ th{color:#b8c7e2}
 <div><h3>Browsers</h3><div id="browserList"></div></div>
 </div></div>
 <div class="panel"><h2>Daily visits (last 30 days)</h2><div id="dailyList"></div></div>
-<div class="panel"><h2>Recent visits</h2><div class="scroll">
+<div class="panel">
+<h2>Recent visits</h2>
+<button class="secondary" id="exportCSV">Download All Visitor Logs (CSV)</button>
+<p class="muted">Latest 25 visits shown below. Download the CSV for all records.</p>
+<div class="scroll">
 <table><thead><tr><th>Time (UTC)</th><th>City</th><th>Country</th><th>Device</th><th>Browser</th></tr></thead>
 <tbody id="recent"></tbody></table>
 </div></div>
@@ -267,6 +271,10 @@ $("loginForm").addEventListener("submit", async event => {
   }
 });
 
+$("exportCSV").addEventListener("click", () => {
+  window.location.href = "/hilal-forecaster/api/admin/export";
+});
+
 $("logout").addEventListener("click", async () => {
   await fetch("/hilal-forecaster/api/admin/logout", { method: "POST" });
   showLogin("You have logged out.");
@@ -345,6 +353,61 @@ export default {
         return jsonResponse({ error: "Unauthorized" }, 401);
       }
       if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405);
+
+      if (path === PREFIX + "/api/admin/export") {
+          const result = await env.DB.prepare(`
+            SELECT id, visited_at, country, city, region,
+                   device_type, browser, visit_type
+            FROM visitors
+            ORDER BY id DESC
+          `).all();
+        
+          function csvCell(value) {
+            let text = String(value ?? "");
+        
+            // Prevent spreadsheet formula injection.
+            if (/^[=+\-@\t\r]/.test(text)) {
+              text = "'" + text;
+            }
+        
+            return '"' + text.replace(/"/g, '""') + '"';
+          }
+        
+          const headers = [
+            "ID",
+            "Visited At",
+            "Country",
+            "City",
+            "Region",
+            "Device",
+            "Browser",
+            "Visit Type"
+          ];
+        
+          const rows = result.results.map(visit => [
+            visit.id,
+            visit.visited_at,
+            visit.country,
+            visit.city,
+            visit.region,
+            visit.device_type,
+            visit.browser,
+            visit.visit_type
+          ]);
+        
+          const csv = [
+            headers,
+            ...rows
+          ].map(row => row.map(csvCell).join(",")).join("\r\n");
+        
+          return new Response("\uFEFF" + csv, {
+            headers: {
+              "Content-Type": "text/csv; charset=utf-8",
+              "Content-Disposition": 'attachment; filename="hilal-forecaster-visitors.csv"',
+              "Cache-Control": "no-store"
+            }
+          });
+        }
 
       if (path === PREFIX + "/api/admin/stats") {
         const today = new Date().toISOString().slice(0, 10);
