@@ -2,9 +2,21 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "hilal-forecaster",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-20",
   "assets": {
     "directory": ".",
-    "base_path": "/hilal-forecaster"
-  }
+    "binding": "ASSETS",
+    "base_path": "/hilal-forecaster",
+    "run_worker_first": [
+      "/hilal-forecaster/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hilal-forecaster-visitors",
+      "database_id": "1640e807-9277-40c8-8936-402a53d5ed58"
+    }
+  ]
 }
