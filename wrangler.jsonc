@@ -1,0 +1,10 @@
+
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "hilal-forecaster",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": ".",
+    "base_path": "/hilal-forecaster"
+  }
+}
