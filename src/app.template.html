@@ -1,33 +1,43 @@
 
+
 <script>
-(function () {
+(async function () {
   const key = "hilal_forecaster_visit_recorded";
 
-  // Count only once per browser session.
-  if (sessionStorage.getItem(key)) return;
+  // Prevent duplicate visits across tabs in the same browser profile.
+  if (localStorage.getItem(key)) return;
 
-  fetch("/hilal-forecaster/api/visit", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({})
-  })
-  .then(response => {
+  // Set immediately to prevent simultaneous requests from multiple tabs.
+  localStorage.setItem(key, "pending");
+
+  try {
+    const response = await fetch("/hilal-forecaster/api/visit", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({})
+    });
+
     if (!response.ok) {
-      throw new Error("Visit tracking failed");
+      throw new Error("Visit tracking failed: " + response.status);
     }
 
-    return response.json();
-  })
-  .then(data => {
-    if (data.recorded) {
-      sessionStorage.setItem(key, "1");
+    const data = await response.json();
+
+    if (!data.recorded) {
+      localStorage.removeItem(key);
+      return;
     }
-  })
-  .catch(error => {
+
+    // Mark this browser profile as counted.
+    localStorage.setItem(key, "1");
+
+  } catch (error) {
+    // Allow another attempt if tracking fails.
+    localStorage.removeItem(key);
     console.error("Hilal Forecaster analytics:", error);
-  });
+  }
 })();
 </script>
 
