@@ -1,1 +1,14 @@
 src/worker.js
+# Everything below is not part of the public site. "assets.directory" in wrangler.jsonc is the whole
+# repository, so without these lines Cloudflare also serves the .git folder, the build tools and the
+# config files. The page itself is the self-contained index.html; the Worker (src/worker.js) is bundled
+# separately from "main", so ignoring src/ here does not affect it. vendor/ stays published for self-hosting.
+.git
+.github
+.wrangler
+node_modules
+src
+tools
+migrations
+README.md
+wrangler.jsonc

@@ -45,7 +45,7 @@
 <header class="hero"><div class="wrap">
 <div class="langrow"><select id="theme" aria-label="Colour theme"><option value="navy" data-t>Classic Navy</option><option value="emerald" data-t>Emerald &amp; Gold</option><option value="lapis" data-t>Lapis &amp; Turquoise</option><option value="sand" data-t>Sandstone Dusk</option></select><select id="lang" aria-label="Language"><option value="en">English</option><option value="ur">اردو</option><option value="ar">العربية</option><option value="fa">فارسی</option></select></div>
 <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="#1b2750" class="disc"/><path id="crescent" d="" fill="#f3d98b"/></svg>
-<div><h1 data-t>Hilal forecast</h1><div class="next" id="next"></div></div>
+<h1 data-t>Hilal forecast</h1><div class="next" id="next"></div>
 </div></header>
 
 
@@ -71,7 +71,8 @@
 <div class="mapctl"><label><span data-t>Islamic month (AH), starting after this new moon</span><select id="msel"></select></label>
 <label><span data-t>Evening (local sunset on this date)</span><select id="eve"></select></label></div>
 <div id="locv" class="locv"></div>
-<canvas id="map" width="1080" height="420" role="img" aria-label="Map"></canvas>
+<div class="mapbox" id="mapbox" dir="ltr"><button class="ghost" id="mapzoom" type="button" aria-pressed="false"></button>
+<div class="mapframe" id="mapframe"><div class="mapinner"><canvas id="map" width="1080" height="420" role="img" aria-label="Map"></canvas><span id="mapdot" hidden></span><div id="maptip" role="status" hidden></div></div></div></div>
 <div class="lg"><span><i style="background:rgba(56,193,114,.92)"></i><span data-t>Easily visible</span></span><span><i style="background:rgba(154,208,74,.9)"></i><span data-t>Visible (good conditions)</span></span><span><i style="background:rgba(242,169,59,.9)"></i><span data-t>Optical aid needed</span></span><span><i style="background:rgba(112,122,152,.45)"></i><span data-t>Not visible</span></span></div>
 <p class="note" id="mapstat"></p></section>
 <p class="note" id="where"></p>
@@ -82,7 +83,7 @@
 </div></main>
 <main id="p-cal" hidden><div class="wrap">
 <section class="toolbar"><div class="locslot" id="cslot"></div></section>
-<div class="calbar"><label><span data-t>Year (AD)</span><input id="cy" type="number" min="1950" max="2050" step="1"></label>
+<div class="calbar"><div class="yfield"><span class="flabel" id="cyl" data-t>Year (AD)</span><div class="ystep"><button class="ghost" id="cprev" type="button" dir="ltr">‹</button><input id="cy" type="number" min="1950" max="2050" step="1" aria-labelledby="cyl"><button class="ghost" id="cnext" type="button" dir="ltr">›</button></div></div>
 <button id="cgo" type="button" data-t>Generate calendar</button>
 <button class="ghost" id="cview" type="button"></button>
 <button class="ghost" id="ccsv" type="button" data-t>Download CSV</button></div>
@@ -90,6 +91,10 @@
 <div id="calout"></div>
 <div id="occpop" role="tooltip"></div>
 </div></main>
+<footer><div class="wrap">
+<p><b data-t>Forecast only.</b> <span data-t>These are calculated predictions. Weather, the horizon and the observer’s eyesight decide whether the crescent is actually seen. Follow your local religious authority for official dates.</span></p>
+<p id="cred"></p>
+</div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
 <script>
@@ -177,6 +182,8 @@ const tzf=o=>new Intl.DateTimeFormat(LOC[lang],Object.assign({timeZone:loc.tz},o
 const fDT=d=>tzf({day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
 const fE=d=>tzf({weekday:"short",day:"2-digit",month:"short"}).format(d);
 const fU=(d,o)=>d.toLocaleDateString(LOC[lang],Object.assign({timeZone:"UTC"},o));
+/* calendar day number (days since 1970-01-01) of instant d in time zone tz */
+const dayNum=(d,tz)=>{const p={};new Intl.DateTimeFormat("en-US",{timeZone:tz,year:"numeric",month:"numeric",day:"numeric"}).formatToParts(d).forEach(x=>p[x.type]=+x.value);return Date.UTC(p.year,p.month-1,p.day)/864e5;};
 const _hf=new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{month:"numeric",year:"numeric",timeZone:"UTC"});
 const hij=d=>{let m=0,y="";_hf.formatToParts(d).forEach(p=>{if(p.type==="month")m=parseInt(p.value,10);if(p.type==="year"||p.type==="relatedYear")y=parseInt(p.value,10);});return (HMX[lang][m-1]||"?")+" "+y+" "+tr("AH");};
 const hm=m=>{const s=m<0?"−":"",a=Math.abs(Math.round(m));return s+Math.floor(a/60)+tr("h")+" "+String(a%60).padStart(2,"0")+tr("m");};
@@ -191,12 +198,14 @@ function render(){
   const k=$("crit").value,yv=$("year").value;
   let html="";
   const nextIdx=all.findIndex(r=>r.nm>now);
+  /* column names go on each cell too, so the phone card layout can label its fields */
+  const L=[...$("tbl").tHead.rows[0].cells].map(c=>` data-l="${esc(c.textContent)}"`);
   all.forEach((r,i)=>{
-    if(yv!=="all"&&String(r.nm.getUTCFullYear())!==yv)return;
+    if(yv==="next"?(nextIdx<0||i<nextIdx||i>=nextIdx+12):(yv!=="all"&&String(r.nm.getUTCFullYear())!==yv))return;
     const q=rate(r,k),vis=q.c==="easy"||q.c==="vis";
     const ex=r.ss?fE(new Date(r.ss.getTime()+(vis?1:2)*864e5)):"—";
     const cls=i===nextIdx?"upcoming":(r.nm<now?"past":"");
-    html+=`<tr class="${cls}"><td>${hij(new Date(r.nm.getTime()+15*864e5))}</td><td class="n">${fDT(r.nm)}</td><td class="n">${r.ss?fE(r.ss):"—"}</td><td class="n">${r.ss?hrs(r.age):"—"}</td><td class="n">${r.ss?r.alt.toFixed(1)+"°":"—"}</td><td class="n">${r.ss?r.elong.toFixed(1)+"°":"—"}</td><td class="n">${r.lag==null?"—":hm(r.lag)}</td><td><span class="badge ${q.c}">${q.l}</span></td><td>${ex}</td></tr>`;
+    html+=`<tr class="${cls}"><td>${hij(new Date(r.nm.getTime()+15*864e5))}</td><td class="n"${L[1]}>${fDT(r.nm)}</td><td class="n"${L[2]}>${r.ss?fE(r.ss):"—"}</td><td class="n"${L[3]}>${r.ss?hrs(r.age):"—"}</td><td class="n"${L[4]}>${r.ss?r.alt.toFixed(1)+"°":"—"}</td><td class="n"${L[5]}>${r.ss?r.elong.toFixed(1)+"°":"—"}</td><td class="n"${L[6]}>${r.lag==null?"—":hm(r.lag)}</td><td><span class="badge ${q.c}">${q.l}</span></td><td${L[8]}>${ex}</td></tr>`;
   });
   $("rows").innerHTML=html||'<tr><td colspan="9">'+tr("No new moons in this year.")+'</td></tr>';
   $("status").hidden=true;$("tbl").hidden=false;
@@ -213,23 +222,36 @@ function load(){
   $("where").textContent=whereTxt();
   setTimeout(()=>{
     try{
-      all=compute();render();
+      all=compute();render();$("where").textContent=whereTxt();
       const first=!$("msel").options.length;fillMonths();
-      if(first)runMap();else paint();calRefresh();
+      /* new location: move the map to its first evening after the new moon; the world grid only needs redrawing if that evening changed */
+      if(first)runMap();else{const ev=$("eve").value;eveFor=null;fillEve();if($("eve").value!==ev)runMap();else paint();}
+      calRefresh();
     }catch(e){$("status").hidden=false;$("status").textContent=tr("Could not calculate the forecast. Check your connection and reload the page.");}
   },30);
 }
 
-function fillCities(){const s=$("city"),i=Math.max(0,s.selectedIndex);s.innerHTML="";CITIES.forEach((c,j)=>s.add(new Option(cityName(j),j)));s.selectedIndex=loc.ci>=0?loc.ci:i;}
-function fillYears(){const s=$("year"),v=s.value||String(now.getFullYear());s.innerHTML="";s.add(new Option(tr("All years"),"all"));for(let y=y0;y<=y1;y++)s.add(new Option(y,y));s.value=v;}
+function fillCities(){
+  const s=$("city"),co=x=>"\u200e"+x.toFixed(2)+"°";s.innerHTML="";
+  if(loc.ci<0)s.add(new Option(tr(loc.k)+" ("+co(loc.lat)+", "+co(loc.lon)+")","-1"));
+  CITIES.forEach((c,j)=>s.add(new Option(cityName(j),j)));s.value=String(loc.ci>=0?loc.ci:-1);
+}
+function fillYears(){const s=$("year"),v=s.value||"next";s.innerHTML="";s.add(new Option(tr("Next 12 months"),"next"));s.add(new Option(tr("All years"),"all"));for(let y=y0;y<=y1;y++)s.add(new Option(y,y));s.value=v;}
 function fillMonths(){
   const ms=$("msel"),keep=ms.options.length?ms.value:null;ms.innerHTML="";
-  all.forEach(r=>ms.add(new Option(hij(new Date(r.nm.getTime()+15*864e5))+" — "+fU(r.nm,{day:"2-digit",month:"short",year:"numeric"})+" "+tr("AD"),r.nm.getTime())));
+  const fd=tzf({day:"2-digit",month:"short",year:"numeric"});
+  all.forEach(r=>ms.add(new Option(hij(new Date(r.nm.getTime()+15*864e5))+" — "+fd.format(r.nm)+" "+tr("AD"),r.nm.getTime())));
   const nx=all.findIndex(r=>r.nm>now);
   if(keep&&[...ms.options].some(o=>o.value===keep))ms.value=keep;else if(nx>=0)ms.selectedIndex=nx;
 }
+let eveFor=null;
 function fillEve(){
-  const e=$("eve"),i=e.options.length===3?e.selectedIndex:1,c=new Date(+$("msel").value),b=Date.UTC(c.getUTCFullYear(),c.getUTCMonth(),c.getUTCDate());
+  const e=$("eve"),mv=$("msel").value,c=new Date(+mv),b=Date.UTC(c.getUTCFullYear(),c.getUTCMonth(),c.getUTCDate());
+  /* keep the chosen evening while the month is unchanged; for a new month, start on the selected location's first evening after the new moon */
+  let i=1;
+  if(e.options.length===3&&eveFor===mv)i=e.selectedIndex;
+  else{const r=all.find(x=>x.nm.getTime()===+mv);if(r&&r.ss){const d=dayNum(r.ss,loc.tz)-b/864e5;if(d>=0&&d<=2)i=d;}}
+  eveFor=mv;
   e.innerHTML="";
   for(let d=0;d<3;d++)e.add(new Option(f("Evening of {0}",fU(new Date(b+d*864e5),{weekday:"short",day:"numeric",month:"short",year:"numeric"})),d));
   e.selectedIndex=i;
@@ -241,23 +263,67 @@ function setLang(l){
   fillCities();fillYears();
   if(all.length){fillMonths();fillEve();render();$("where").textContent=whereTxt();}
   note();paint();if(calData)drawCal();
+  cred();zoomLbl();$("cprev").setAttribute("aria-label",tr("Previous year"));$("cnext").setAttribute("aria-label",tr("Next year"));
+  const ar=arrows();$("cprev").textContent=ar[0];$("cnext").textContent=ar[1];
 }
+/* [previous, next] arrow glyphs. The buttons are dir="ltr" so the browser never mirrors them; in right-to-left
+   pages "previous" sits on the right and points right. */
+const arrows=()=>document.documentElement.dir==="rtl"?["›","‹"]:["‹","›"];
 
-$("city").onchange=()=>{const i=+$("city").value,c=CITIES[i];loc={ci:i,k:null,lat:c[1],lon:c[2],tz:c[3]};load();};
-$("crit").onchange=()=>{render();paint();note();calRefresh();};$("year").onchange=render;
+/* Saved settings: location and criterion are kept in localStorage and mirrored in the URL hash
+   (#city=karachi&crit=odeh or #lat=..&lon=..&tz=..&crit=..) so a view can be shared as a link. */
+const slug=i=>CITIES[i][0].split(",")[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z]+/g,"-").replace(/^-+|-+$/g,"");
+const okTz=z=>{if(typeof z!=="string"||!z)return false;try{new Intl.DateTimeFormat("en",{timeZone:z});return true;}catch(e){return false;}};
+const okLL=(la,lo)=>typeof la==="number"&&typeof lo==="number"&&la>=-90&&la<=90&&lo>=-180&&lo<=180;
+const cityLoc=i=>({ci:i,k:null,lat:CITIES[i][1],lon:CITIES[i][2],tz:CITIES[i][3]});
+function stateHash(){
+  const p=new URLSearchParams();
+  /* coordinates are rounded to 2 decimals (about 1 km) so a shared link does not give away an exact position */
+  if(loc.ci>=0)p.set("city",slug(loc.ci));else{p.set("lat",loc.lat.toFixed(2));p.set("lon",loc.lon.toFixed(2));p.set("tz",loc.tz);}
+  p.set("crit",$("crit").value);return p.toString();
+}
+function saveState(){
+  try{localStorage.setItem("loc",JSON.stringify(loc));localStorage.setItem("crit",$("crit").value);}catch(e){}
+  try{history.replaceState(null,"","#"+stateHash());}catch(e){}
+}
+function readState(){
+  let l=null,c=null;
+  try{
+    const s=JSON.parse(localStorage.getItem("loc")||"null");
+    if(s&&typeof s==="object"){
+      if(s.ci>=0&&CITIES[s.ci]&&CITIES[s.ci][1]===s.lat&&CITIES[s.ci][2]===s.lon)l=cityLoc(s.ci);
+      else if(okLL(s.lat,s.lon))l={ci:-1,k:s.k==="My location"?"My location":"Custom location",lat:s.lat,lon:s.lon,tz:okTz(s.tz)?s.tz:"UTC"};
+    }
+    c=localStorage.getItem("crit");
+  }catch(e){}
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.has("city")){const i=CITIES.findIndex((_,j)=>slug(j)===h.get("city"));if(i>=0)l=cityLoc(i);}
+  else if(h.has("lat")&&h.has("lon")){const la=parseFloat(h.get("lat")),lo=parseFloat(h.get("lon"));if(okLL(la,lo))l={ci:-1,k:"Custom location",lat:la,lon:lo,tz:okTz(h.get("tz"))?h.get("tz"):"UTC"};}
+  if(h.has("crit"))c=h.get("crit");
+  if(l){loc=l;if(l.ci<0){$("lat").value=l.lat;$("lon").value=l.lon;}}
+  if(c&&[...$("crit").options].some(o=>o.value===c))$("crit").value=c;
+}
+function setLoc(l){loc=l;tipHide();fillCities();saveState();load();}
+$("city").onchange=()=>{const i=+$("city").value;if(i>=0&&CITIES[i])setLoc(cityLoc(i));};
+$("crit").onchange=()=>{tipHide();render();paint();note();calRefresh();saveState();};$("year").onchange=render;
 $("toggleCustom").onclick=()=>$("custom").classList.toggle("on");
 $("apply").onclick=()=>{
   const la=parseFloat($("lat").value),lo=parseFloat($("lon").value);
-  if(!(la>=-90&&la<=90&&lo>=-180&&lo<=180)){$("where").textContent=tr("Enter a latitude between −90 and 90 and a longitude between −180 and 180.");return;}
-  loc={ci:-1,k:"Custom location",lat:la,lon:lo,tz:"UTC"};load();
+  if(!okLL(la,lo)){$("where").textContent=tr("Enter a latitude between −90 and 90 and a longitude between −180 and 180.");return;}
+  setLoc({ci:-1,k:"Custom location",lat:la,lon:lo,tz:"UTC"});
 };
 $("locate").onclick=()=>{
   if(!navigator.geolocation){$("where").textContent=tr("Location isn’t available in this browser. Enter coordinates instead.");return;}
   navigator.geolocation.getCurrentPosition(p=>{
     let tz="UTC";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(e){}
-    loc={ci:-1,k:"My location",lat:p.coords.latitude,lon:p.coords.longitude,tz};load();
+    setLoc({ci:-1,k:"My location",lat:p.coords.latitude,lon:p.coords.longitude,tz});
   },()=>{$("where").textContent=tr("Location access was blocked. Choose a city or enter coordinates instead.");});
 };
+/* a link pasted into the same tab only changes the hash: apply it */
+window.addEventListener("hashchange",()=>{
+  const a=JSON.stringify(loc),b=$("crit").value;readState();
+  if(JSON.stringify(loc)!==a){fillCities();load();}else if($("crit").value!==b){render();paint();note();calRefresh();}
+});
 
 const GEO=__GEO__;
 const LA0=-60,ST=4,NLA=34,NLO=91,S=3,CW=1080,CH=420,TOP=80;
@@ -295,7 +361,7 @@ function calcAt(lat,lon,T,off){
   return{W:sd*(1-Math.cos(rad(sep(m.alt,s.alt,d)))),arcv:m.alt-s.alt,alt:m0.alt,elong:sep(m0.alt,s0.alt,d0),age:(ss.date-c)/36e5};
 }
 function runMap(){
-  fillEve();const my=++job;grid=[];
+  tipHide();fillEve();const my=++job;grid=[];
   curT=Astronomy.MakeTime(new Date(+$("msel").value));curOff=+$("eve").value;
   const pts=[];for(let i=0;i<NLA;i++)for(let j=0;j<NLO;j++)pts.push([LA0+i*ST,-180+j*ST]);
   let n=0;
@@ -310,8 +376,12 @@ function runMap(){
 }
 function note(){const o=$("crit");$("mapstat").textContent=f(K[54],o.options[o.selectedIndex].text);}
 function paint(){
-  const g=$("map").getContext("2d"),cs=getComputedStyle(document.documentElement),k=$("crit").value;
+  const cv=$("map");if(!cv.clientWidth){updLoc();return;}/* hidden tab: tab() repaints when it is shown */
+  /* sizes in canvas units, kept readable when the canvas is shown small (phones): labels >= 11px, city name >= 13px on screen */
+  const sc=cv.clientWidth/CW,fl=Math.max(24,11/sc),fc=Math.max(26,13/sc),mr=Math.max(9,6/sc),mw=Math.max(4,2.5/sc);
+  const g=cv.getContext("2d"),cs=getComputedStyle(document.documentElement),k=$("crit").value;
   const bg=cs.getPropertyValue("--bg"),ink=cs.getPropertyValue("--ink"),mut=cs.getPropertyValue("--muted"),line=cs.getPropertyValue("--line");
+  g.direction="ltr";/* the canvas would otherwise inherit dir="rtl" and print "-120°" as "120°-" */
   g.globalAlpha=1;g.fillStyle=bg;g.fillRect(0,0,CW,CH);
   g.strokeStyle=line;g.lineWidth=1.5;g.beginPath();
   for(let lo=-150;lo<=150;lo+=30){g.moveTo((lo+180)*S,0);g.lineTo((lo+180)*S,CH);}
@@ -341,17 +411,18 @@ function paint(){
     og.putImageData(img,0,0);g.drawImage(oc,0,0);
   }
   paths();g.lineJoin="round";g.strokeStyle=ink;
-  g.globalAlpha=.3;g.lineWidth=1.2;g.stroke(PB);
+  if(sc>=.5){g.globalAlpha=.3;g.lineWidth=1.2;g.stroke(PB);}/* country borders only turn into clutter when the map is small */
   g.globalAlpha=.8;g.lineWidth=2.2;g.stroke(PL);g.globalAlpha=1;
-  g.fillStyle=mut;g.font="24px system-ui,sans-serif";g.textAlign="center";
+  g.fillStyle=mut;g.font=fl.toFixed(0)+"px system-ui,sans-serif";g.textAlign="center";
   for(let lo=-120;lo<=120;lo+=60)g.fillText(lo+"°",(lo+180)*S,CH-6);
   g.textAlign="left";
   for(let la=60;la>=-30;la-=30)g.fillText(la+"°",6,(TOP-la)*S-5);
   if(loc.lat<=80&&loc.lat>=-60){
-    const X=(loc.lon+180)*S,Y=(TOP-loc.lat)*S,R=X>CW-220,n=short();
-    g.beginPath();g.arc(X,Y,9,0,7);g.fillStyle="#fff";g.fill();g.lineWidth=4;g.strokeStyle="#14213d";g.stroke();
-    g.font="bold 26px system-ui,sans-serif";g.textAlign=R?"right":"left";
-    g.lineWidth=6;g.strokeStyle=bg;g.strokeText(n,X+(R?-15:15),Y+8);g.fillStyle=ink;g.fillText(n,X+(R?-15:15),Y+8);
+    const X=(loc.lon+180)*S,Y=(TOP-loc.lat)*S,n=short(),off=mr+mw+4;
+    g.beginPath();g.arc(X,Y,mr,0,7);g.fillStyle="#fff";g.fill();g.lineWidth=mw;g.strokeStyle="#14213d";g.stroke();
+    g.font="bold "+fc.toFixed(0)+"px system-ui,sans-serif";
+    const R=X+off+g.measureText(n).width>CW-4;g.textAlign=R?"right":"left";
+    g.lineWidth=Math.max(6,3/sc);g.strokeStyle=bg;g.strokeText(n,X+(R?-off:off),Y+fc*.33);g.fillStyle=ink;g.fillText(n,X+(R?-off:off),Y+fc*.33);
   }
   updLoc();
 }
@@ -363,13 +434,32 @@ function updLoc(){
   el.className="locv "+q.c;
   el.innerHTML=f("{0}: {1} · moon age {2} · altitude {3}° · elongation {4}°","<b>"+short()+"</b>",q.l,hrs(r.age),r.alt.toFixed(1),r.elong.toFixed(1));
 }
+/* Tap or click the map: a reading appears in a bubble at that spot (with a dot), instead of in the note under the legend. */
+function tipHide(){$("maptip").hidden=true;$("mapdot").hidden=true;}
 $("map").onclick=e=>{
   if(!curT)return;
-  const b=$("map").getBoundingClientRect(),lo=(e.clientX-b.left)/b.width*360-180,la=80-(e.clientY-b.top)/b.height*140;
+  const b=$("map").getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top,lo=px/b.width*360-180,la=80-py/b.height*140;
   let r=null;try{r=calcAt(la,lo,curT,curOff);}catch(x){}
-  if(!r){$("mapstat").textContent=tr("No sunset at that spot on this evening.");return;}
-  $("mapstat").textContent=f("{0}°, {1}°: {2}. Moon age {3}, altitude {4}°, elongation {5}° at sunset.",la.toFixed(1),lo.toFixed(1),rate(r,$("crit").value).l,hrs(r.age),r.alt.toFixed(1),r.elong.toFixed(1));
+  const t=$("maptip"),dot=$("mapdot"),c="<b>"+la.toFixed(1)+"°, "+lo.toFixed(1)+"°</b>";
+  if(!r)t.innerHTML=c+" · "+esc(tr("No sunset at that spot on this evening."));
+  else{const q=rate(r,$("crit").value);t.innerHTML=f("{0}: {1} · moon age {2} · altitude {3}° · elongation {4}°",c,`<span class="badge ${q.c}">${esc(q.l)}</span>`,hrs(r.age),r.alt.toFixed(1),r.elong.toFixed(1));}
+  t.insertAdjacentHTML("afterbegin",`<button type="button" class="tipx" aria-label="${esc(tr("Close"))}">×</button>`);
+  t.dir=document.documentElement.dir||"ltr";t.style.left="0px";t.style.top="0px";t.hidden=false;
+  dot.style.left=px+"px";dot.style.top=py+"px";dot.hidden=false;
+  /* keep the bubble inside the visible part of the map (which scrolls sideways when enlarged) */
+  const fr=$("mapframe"),v0=fr.scrollLeft,v1=v0+fr.clientWidth,w=t.offsetWidth,h=t.offsetHeight;
+  t.style.left=Math.max(v0+6,Math.min(px-w/2,v1-w-6))+"px";
+  t.style.top=(py-h-14>=2?py-h-14:py+14)+"px";
 };
+$("maptip").onclick=e=>{if(e.target.closest(".tipx"))tipHide();};
+/* Phones: "Enlarge map" shows the map 2.6x wider in a frame you swipe sideways, centred on the selected location. */
+const zoomLbl=()=>{$("mapzoom").textContent=tr($("mapbox").classList.contains("zoom")?"Whole world":"Enlarge map");};
+$("mapzoom").onclick=()=>{
+  const z=!$("mapbox").classList.contains("zoom");$("mapbox").classList.toggle("zoom",z);$("mapzoom").setAttribute("aria-pressed",String(z));zoomLbl();tipHide();
+  if(z){const fr=$("mapframe");fr.scrollLeft=(loc.lon+180)/360*$("map").clientWidth-fr.clientWidth/2;}
+};
+/* redraw when the map's on-screen width changes (rotation, enlarge, window resize) so labels stay readable */
+if(window.ResizeObserver){let rq=0,lw=-1;new ResizeObserver(()=>{const w=$("map").clientWidth;if(w===lw)return;lw=w;cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>{tipHide();paint();});}).observe($("map"));}
 $("msel").onchange=runMap;$("eve").onchange=runMap;
 const K2=["Forecast","Calendar","Generate calendar","Calendar grid","Table","Download CSV","Hijri year","Hijri month","Hijri day","Gregorian year","Gregorian month","Gregorian day","Day of week","Hijri months start on the predicted first day for {0} ({1}).","Enter a year between 1950 and 2050."];
 const V2={
@@ -440,26 +530,41 @@ function drawCal(){
   $("cview").textContent=tr(calMode==="grid"?"Table":"Calendar grid");
   const g=d=>new Date(d*864e5).getUTCDate();
   popHide(true);
-  const olg=`<div class="olg"><span class="hint">${esc(tr(K3[18]))}</span>`+OTYP.map((t,i)=>`<span><i class="${OTC[i]}"></i>${esc(tr(t))}</span>`).join("")+"</div>";
-  const ocCls=r=>r.oc.length?" oc "+OTC[r.ty]:"";
+  const olg=`<div class="olg"><span class="hint">${esc(tr(K3[18]))}</span>`+OTYP.map((t,i)=>`<span><i class="${OTC[i]}"></i>${esc(tr(t))}</span>`).join("")+`<span><i class="tdy"></i>${esc(tr("Today"))}</span></div>`;
+  const td=dayNum(new Date(),loc.tz),isT=r=>r.d===td;
+  const ocCls=r=>(r.oc.length?" oc "+OTC[r.ty]:"")+(isT(r)?" today":"");
   if(calMode==="table"){
     let h=olg+'<div class="tablebox"><table class="ctab"><thead><tr>'+[6,7,8,9,10,11,12].map(i=>"<th>"+tr(K2[i])+"</th>").join("")+"<th>"+tr("Occasion")+"</th></tr></thead><tbody>";
     c.out.forEach(r=>{
       const oc=r.oc.map(o=>{const[a,b]=ocLines(o);return `<div class="oe"><span class="tb ${OTC[o[3]]}">${esc(tr(OTS[o[3]]))}</span> <span dir="auto">${esc(a)}</span><span class="ob" dir="auto">${esc(b)}</span></div>`;}).join("");
-      h+=`<tr class="${r.hd===1?"ms":""}${ocCls(r)}"><td class="n">${r.hy}</td><td>${hname(r.hm)}</td><td class="n">${r.hd}</td><td class="n">${c.Y}</td><td>${dayOf(r.d,{month:"long"})}</td><td class="n">${g(r.d)}</td><td>${dayOf(r.d,{weekday:"long"})}</td><td class="occ">${oc}</td></tr>`;});
+      h+=`<tr class="${r.hd===1?"ms":""}${ocCls(r)}"${isT(r)?' aria-current="date"':""}><td class="n">${r.hy}</td><td>${hname(r.hm)}</td><td class="n">${r.hd}</td><td class="n">${c.Y}</td><td>${dayOf(r.d,{month:"long"})}</td><td class="n">${g(r.d)}</td><td>${dayOf(r.d,{weekday:"long"})}</td><td class="occ">${oc}</td></tr>`;});
     $("calout").innerHTML=h+"</tbody></table></div>";return;
   }
   const wds=[...Array(7)].map((_,i)=>fU(new Date(Date.UTC(2023,0,1+i)),{weekday:"short"}));
-  let h=olg+'<div class="cgrid">';
+  /* the month bar and swiping only show on phones (CSS); on wider screens .cgrid is the usual grid of 12 months */
+  const ar=arrows();
+  let h=olg+`<div class="cnav"><button type="button" class="ghost" dir="ltr" data-mv="-1" aria-label="${esc(tr("Previous month"))}">${ar[0]}</button><b id="cnavl" aria-live="polite"></b><button type="button" class="ghost" dir="ltr" data-mv="1" aria-label="${esc(tr("Next month"))}">${ar[1]}</button></div><div class="cgrid" id="cgrid">`;
   for(let mo=0;mo<12;mo++){
     const days=c.out.filter(r=>new Date(r.d*864e5).getUTCMonth()===mo),a=days[0],z=days[days.length-1];
     const lab=x=>hname(x.hm)+" "+x.hy,rng=lab(a)===lab(z)?lab(a):lab(a)+" – "+lab(z);
     h+=`<div class="cmon"><h3>${dayOf(a.d,{month:"long"})} ${c.Y}</h3><div class="hj">${rng} ${tr("AH")}</div><div class="cdays">`+wds.map(w=>`<div class="wd">${w}</div>`).join("");
     for(let i=0;i<new Date(a.d*864e5).getUTCDay();i++)h+='<div class="cd empty"></div>';
-    days.forEach(r=>{h+=`<div class="cd${r.hd===1?" ms":""}${ocCls(r)}"${r.oc.length?` tabindex="0" role="button" data-d="${r.d}" aria-label="${esc(g(r.d)+": "+occAria(r))}"`:""}><b>${g(r.d)}</b><span>${r.hd}</span>${r.hd===1?"<em>"+hname(r.hm)+"</em>":""}</div>`;});
+    days.forEach(r=>{h+=`<div class="cd${r.hd===1?" ms":""}${ocCls(r)}"${isT(r)?' aria-current="date"':""}${r.oc.length?` tabindex="0" role="button" data-d="${r.d}" aria-label="${esc(g(r.d)+": "+occAria(r))}"`:""}><b>${g(r.d)}</b><span>${r.hd}</span>${r.hd===1?"<em>"+hname(r.hm)+"</em>":""}</div>`;});
     h+="</div></div>";
   }
   $("calout").innerHTML=h+"</div>";
+  /* phones: open on the month last viewed in this year, otherwise on the current month (or January) */
+  const tdd=new Date(td*864e5);
+  calGo(calMon.Y===c.Y?calMon.i:(tdd.getUTCFullYear()===c.Y?tdd.getUTCMonth():0),false);
+}
+let calMon={Y:null,i:0};
+const calStep=()=>{const cg=$("cgrid");return cg&&cg.children.length>1?Math.abs(cg.children[1].offsetLeft-cg.children[0].offsetLeft):0;};
+const calIdx=()=>{const cg=$("cgrid"),s=calStep();return s?Math.round(Math.abs(cg.scrollLeft)/s):calMon.i;};
+const calLbl=i=>{const l=$("cnavl");if(l&&calData)l.textContent=dayOf(Date.UTC(calData.Y,i,1)/864e5,{month:"long",year:"numeric"});};
+function calGo(i,smooth){
+  const cg=$("cgrid");if(!cg||!calData)return;i=Math.max(0,Math.min(11,i));calMon={Y:calData.Y,i};calLbl(i);
+  const s=calStep();/* 0 when the months are not in a sideways strip (wide screens, hidden tab) */
+  if(s)cg.scrollTo({left:(document.documentElement.dir==="rtl"?-1:1)*i*s,behavior:smooth?"smooth":"auto"});
 }
 function csvText(){
   const E="en-GB",rows=[["Hijri Year","Hijri Month","Hijri Month No.","Hijri Day","Gregorian Year","Gregorian Month","Gregorian Month No.","Gregorian Day","Day of Week","Occasion (English)","Occasion (Urdu)","Category","Day Type"]];
@@ -486,16 +591,43 @@ co.addEventListener("focusout",()=>popHide(false));
 co.addEventListener("keydown",e=>{const c=oc(e);if(c&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(popPin===c)popHide(true);else popShow(c,true);}});
 document.addEventListener("click",e=>{if(!e.target.closest("#occpop"))popHide(true);});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")popHide(true);});
-window.addEventListener("scroll",()=>popHide(true),{passive:true});window.addEventListener("resize",()=>popHide(true));}
+co.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-mv]");if(b)calGo(calIdx()+(+b.dataset.mv),true);});
+/* any scroll (page, month strip, table) closes the occasion pop-up, except scrolling inside the pop-up itself;
+   swiping the month strip also updates the month name in the bar above it */
+let cq=0;
+document.addEventListener("scroll",e=>{
+  const t=e.target;if(t&&t.closest&&t.closest("#occpop"))return;popHide(true);
+  if(t&&t.id==="cgrid"){cancelAnimationFrame(cq);cq=requestAnimationFrame(()=>{if(!calData)return;const i=calIdx();calMon={Y:calData.Y,i};calLbl(i);});}
+},{passive:true,capture:true});
+window.addEventListener("resize",()=>popHide(true));}
+const cyStep=d=>{$("cy").value=Math.min(2050,Math.max(1950,(parseInt($("cy").value,10)||now.getFullYear())+d));genCal();};
+$("cprev").onclick=()=>cyStep(-1);$("cnext").onclick=()=>cyStep(1);$("cy").onchange=genCal;
 $("ccsv").onclick=()=>{if(!calData)genCal();if(calData)saveCsv("hijri-calendar-"+calData.Y+".csv",csvText());};
 const K4=["Classic Navy","Emerald & Gold","Lapis & Turquoise","Sandstone Dusk"];
 const V4={ur:["کلاسک نیلا","زمرد و سونا","لاجورد و فیروزہ","ریتیلی شام"],ar:["الأزرق الكلاسيكي","الزمرد والذهب","اللازورد والفيروز","غسق الرمال"],fa:["سرمه‌ای کلاسیک","زمرد و طلا","لاجورد و فیروزه","غروب ماسه‌ای"]};
 for(const l in V4)K4.forEach((k,i)=>{DICT[l][k]=V4[l][i];});
+const K5=["Next 12 months","Today","Forecast only.","These are calculated predictions. Weather, the horizon and the observer’s eyesight decide whether the crescent is actually seen. Follow your local religious authority for official dates.","Calculations: {0} (MIT licence) · Map data: {1} · Criteria: Yallop (1997), Odeh (2004), MABIMS"];
+const V5={
+ur:["اگلے 12 مہینے","آج","صرف پیش گوئی۔","یہ حسابی پیش گوئیاں ہیں۔ ہلال حقیقت میں نظر آئے گا یا نہیں، اس کا انحصار موسم، افق اور دیکھنے والے کی بینائی پر ہے۔ سرکاری تاریخوں کے لیے اپنی مقامی مذہبی اتھارٹی کی پیروی کریں۔","حسابات: {0} (MIT لائسنس) · نقشے کا ڈیٹا: {1} · معیار: Yallop (1997)، Odeh (2004)، MABIMS"],
+ar:["الأشهر الـ12 القادمة","اليوم","توقعات فقط.","هذه توقعات محسوبة. تتوقف رؤية الهلال فعليًا على الطقس والأفق وحدّة بصر الراصد. اتبع الجهة الدينية المحلية المختصة في المواعيد الرسمية.","الحسابات: {0} (رخصة MIT) · بيانات الخريطة: {1} · المعايير: Yallop (1997)، Odeh (2004)، MABIMS"],
+fa:["12 ماه آینده","امروز","فقط پیش‌بینی.","این‌ها پیش‌بینی‌های محاسباتی هستند. دیده شدن واقعی هلال به وضع هوا، افق و بینایی ناظر بستگی دارد. برای تاریخ‌های رسمی از مرجع دینی محلی خود پیروی کنید.","محاسبات: {0} (مجوز MIT) · داده‌های نقشه: {1} · معیارها: Yallop (1997)، Odeh (2004)، MABIMS"]};
+for(const l in V5){if(V5[l].length!==K5.length)console.error("i18n length K5",l);K5.forEach((k,i)=>{DICT[l][k]=V5[l][i];});}
+const K6=["Previous month","Next month","Previous year","Next year","Enlarge map","Whole world","Close"];
+const V6={
+ur:["پچھلا مہینہ","اگلا مہینہ","پچھلا سال","اگلا سال","نقشہ بڑا کریں","پوری دنیا","بند کریں"],
+ar:["الشهر السابق","الشهر التالي","السنة السابقة","السنة التالية","تكبير الخريطة","العالم كله","إغلاق"],
+fa:["ماه قبل","ماه بعد","سال قبل","سال بعد","بزرگ‌نمایی نقشه","کل جهان","بستن"]};
+for(const l in V6){if(V6[l].length!==K6.length)console.error("i18n length K6",l);K6.forEach((k,i)=>{DICT[l][k]=V6[l][i];});}
+const cred=()=>{$("cred").innerHTML=f(K5[4],'<a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a>','<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>');};
 const PALS=["navy","emerald","lapis","sand"];
-function setPal(v){if(!PALS.includes(v))v="navy";document.documentElement.dataset.palette=v;$("theme").value=v;try{localStorage.setItem("palette",v);}catch(e){}if(curT||grid.length)paint();}
+/* phone browser bar takes the header colour of the current theme */
+const themeColor=()=>{const m=document.querySelector('meta[name="theme-color"]'),c=getComputedStyle(document.documentElement).getPropertyValue("--sky").trim();if(m&&c)m.setAttribute("content",c);};
+function setPal(v){if(!PALS.includes(v))v="navy";document.documentElement.dataset.palette=v;$("theme").value=v;try{localStorage.setItem("palette",v);}catch(e){}themeColor();if(curT||grid.length)paint();}
+try{const mq=matchMedia("(prefers-color-scheme: dark)"),fn=()=>{themeColor();paint();};mq.addEventListener?mq.addEventListener("change",fn):mq.addListener(fn);}catch(e){}
 {let v="navy";try{v=localStorage.getItem("palette")||"navy";}catch(e){}setPal(v);}
 $("theme").onchange=e=>setPal(e.target.value);
 $("lang").value=lang;$("lang").onchange=e=>setLang(e.target.value);
+readState();
 setLang(lang);
 $("next").textContent=tr("Loading the sky…");$("status").textContent=tr("Calculating…");
 if(typeof Astronomy==="undefined"){$("status").textContent=tr("The astronomy library didn’t load. Check your connection and reload.");$("next").textContent=tr("Unavailable");}

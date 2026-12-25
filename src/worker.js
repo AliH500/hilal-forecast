@@ -159,24 +159,24 @@ th{color:#b8c7e2}
 
 <section id="dashboard">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap">
-<div><h1>Analytics dashboard</h1><p class="muted">Hilal Forecaster visitor statistics</p></div>
+<div><h1>Analytics dashboard</h1><p class="muted">Hilal Forecaster visitor statistics. Each browser is counted once, on its first visit; bots are skipped.</p></div>
 <button class="secondary" id="logout">Log out</button>
 </div>
 <div class="cards">
-<div class="card"><div class="muted">All-time visits</div><div class="number" id="total">...</div></div>
-<div class="card"><div class="muted">Today's visits (UTC)</div><div class="number" id="today">...</div></div>
+<div class="card"><div class="muted">All-time visitors</div><div class="number" id="total">...</div></div>
+<div class="card"><div class="muted">New visitors today (UTC)</div><div class="number" id="today">...</div></div>
 <div class="card"><div class="muted">Countries recorded</div><div class="number" id="countries">...</div></div>
 </div>
 <div class="panel"><h2>Visitor breakdown</h2><div class="columns">
-<div><h3>Countries</h3><div id="countryList"></div></div>
+<div><h3>Top 10 countries</h3><div id="countryList"></div></div>
 <div><h3>Devices</h3><div id="deviceList"></div></div>
 <div><h3>Browsers</h3><div id="browserList"></div></div>
 </div></div>
-<div class="panel"><h2>Daily visits (last 30 days)</h2><div id="dailyList"></div></div>
+<div class="panel"><h2>New visitors per day (last 30 days)</h2><div id="dailyList"></div></div>
 <div class="panel">
-<h2>Recent visits</h2>
+<h2>Latest visitors</h2>
 <button class="secondary" id="exportCSV">Download All Visitor Logs (CSV)</button>
-<p class="muted">Latest 25 visits shown below. Download the CSV for all records.</p>
+<p class="muted">The latest 25 are shown below. Download the CSV for all records.</p>
 <div class="scroll">
 <table><thead><tr><th>Time (UTC)</th><th>City</th><th>Country</th><th>Device</th><th>Browser</th></tr></thead>
 <tbody id="recent"></tbody></table>
@@ -238,7 +238,7 @@ async function loadDashboard() {
   tbody.replaceChildren();
   data.recent.forEach(visit => {
     const tr = document.createElement("tr");
-    [new Date(visit.visited_at).toLocaleString(), visit.city, visit.country,
+    [new Date(visit.visited_at).toLocaleString(undefined, { timeZone: "UTC" }), visit.city, visit.country,
      visit.device_type, visit.browser].forEach(value => {
       const td = document.createElement("td");
       td.textContent = value || "Unknown";
@@ -411,10 +411,12 @@ export default {
 
       if (path === PREFIX + "/api/admin/stats") {
         const today = new Date().toISOString().slice(0, 10);
-        const [total, todayResult, countries, devices, browsers, daily, recent] =
+        const [total, todayResult, countryTotal, countries, devices, browsers, daily, recent] =
           await Promise.all([
             env.DB.prepare("SELECT COUNT(*) AS count FROM visitors").first(),
             env.DB.prepare("SELECT COUNT(*) AS count FROM visitors WHERE substr(visited_at, 1, 10) = ?").bind(today).first(),
+            // Counted separately: the list below is only the top 10, so its length capped this number at 10.
+            env.DB.prepare("SELECT COUNT(DISTINCT country) AS count FROM visitors WHERE country IS NOT NULL AND country <> 'Unknown'").first(),
             env.DB.prepare("SELECT country AS name, COUNT(*) AS count FROM visitors GROUP BY country ORDER BY count DESC LIMIT 10").all(),
             env.DB.prepare("SELECT device_type AS name, COUNT(*) AS count FROM visitors GROUP BY device_type ORDER BY count DESC").all(),
             env.DB.prepare("SELECT browser AS name, COUNT(*) AS count FROM visitors GROUP BY browser ORDER BY count DESC").all(),
@@ -425,7 +427,7 @@ export default {
         return jsonResponse({
           total: total.count,
           today: todayResult.count,
-          countryCount: countries.results.length,
+          countryCount: countryTotal.count,
           countries: countries.results,
           devices: devices.results,
           browsers: browsers.results,

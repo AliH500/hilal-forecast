@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213d">
 <title>Hilal Forecast – New Moon Visibility Worldwide</title>
 <meta name="claude:search" content="A crescent moon (hilal) visibility forecast for every new moon from 1950 to the year 2050, for any city in the world. Pick a location and a criterion (Yallop, Odeh or MABIMS) to see conjunction time, moon age, altitude, elongation and the expected first day of each Islamic month. Similar in purpose to Moonsighting.com.">
 <style>
@@ -11,17 +12,17 @@
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1226;--surface:#141d38;--ink:#e6ebf5;--muted:#9aa6c4;--line:#27335a;--accent:#f0c35b;--sky:#0b1226;--easy:#58c98e;--vis:#9bd35e;--opt:#f0b44c;--no:#ef7f7f;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0b1226;--surface:#141d38;--ink:#e6ebf5;--muted:#9aa6c4;--line:#27335a;--accent:#f0c35b;--sky:#0b1226;--easy:#58c98e;--vis:#9bd35e;--opt:#f0b44c;--no:#ef7f7f;color-scheme:dark}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1,h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-weight:600;letter-spacing:-.01em;margin:0}
 .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
 .hero{background:var(--hero,var(--sky));color:#f3f5fb;padding:28px 0 24px}
-.hero .wrap{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-.hero svg{flex:0 0 auto;width:132px;height:132px}
-.hero h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1}
+.hero .wrap{display:grid;grid-template-columns:auto 1fr;column-gap:24px;align-items:center}
+.hero svg{grid-row:2/4;width:132px;height:132px}
+.hero h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;align-self:end}
 .hero p{margin:.5rem 0 0;color:#c4cce2;max-width:60ch}
-.next{margin-top:14px;display:inline-block;padding:8px 12px;border:1px solid var(--heroline,#3a4a7a);border-radius:8px;font-size:.95rem}
+.next{margin-top:14px;display:inline-block;justify-self:start;align-self:start;padding:8px 12px;border:1px solid var(--heroline,#3a4a7a);border-radius:8px;font-size:.95rem}
 .next b{color:var(--moon)}
 .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:16px}
 .toolbar>label{flex:0 1 160px;min-width:130px}
@@ -29,6 +30,7 @@ h1,h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-weight:
 #p-cal .toolbar{margin-bottom:6px}
 label{display:flex;flex-direction:column;font-size:.8rem;color:var(--muted);gap:4px;min-width:150px;flex:1 1 150px}
 select,input,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px}
+label>select,label>input{font-size:1rem}
 button{cursor:pointer;background:var(--accent);color:#fff;border-color:transparent;font-weight:600}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button{color:#14213d}}
 button.ghost{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500}
@@ -48,11 +50,17 @@ tr.upcoming td{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .easy{color:var(--easy)}.vis{color:var(--vis)}.opt{color:var(--opt)}.no{color:var(--no)}.na{color:var(--muted)}
 .yr td{background:var(--bg);font-family:Georgia,serif;font-weight:600;position:sticky}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 0;font-size:.85rem;color:var(--muted)}
-footer{color:var(--muted);font-size:.85rem;padding-bottom:24px}
+footer{color:var(--muted);font-size:.85rem;padding:18px 0 28px;background:var(--surface);border-top:1px solid var(--line)}
+footer p{margin:0 0 6px;max-width:90ch}footer a{color:inherit}
 .mapcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:20px}
 .mapcard h2{font-size:1.3rem;margin-bottom:10px}
 .mapctl{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 #map{width:100%;height:auto;border-radius:8px;cursor:crosshair;display:block;border:1px solid var(--line)}
+.mapbox,.mapinner{position:relative}
+#mapzoom{display:none}
+#mapdot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:3px solid #14213d;pointer-events:none}
+#maptip{position:absolute;z-index:4;width:max-content;max-width:min(300px,calc(100% - 12px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:8px 10px;padding-inline-end:32px;font-size:.85rem;line-height:1.5}
+#maptip .tipx{position:absolute;top:2px;inset-inline-end:2px;min-height:0;padding:2px 9px;background:transparent;color:var(--muted);border:0;font-size:1.15rem;line-height:1.2}
 #status{padding:24px;color:var(--muted)}
 .mapctl label:first-child{flex:2 1 100%}
 .lg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px;font-size:.85rem}
@@ -60,17 +68,21 @@ footer{color:var(--muted);font-size:.85rem;padding-bottom:24px}
 .locv{padding:10px 12px;border-radius:10px;border:1px solid currentColor;margin-bottom:10px;font-size:.92rem;background:color-mix(in srgb,currentColor 12%,transparent)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.ghost{color:var(--ink)}}
 :root[data-theme="dark"] button.ghost{color:var(--ink)}
-.langrow{flex:0 0 100%;display:flex;justify-content:flex-end;gap:8px;margin-top:-10px}
+.langrow{grid-column:1/-1;flex:0 0 100%;display:flex;justify-content:flex-end;gap:8px;margin-top:-10px}
 .langrow select{width:auto;min-height:36px;background:var(--disc,#1b2750);color:#f3f5fb;border-color:var(--heroline,#3a4a7a)}
 .hero svg .disc{fill:var(--disc,#1b2750)}
 [dir="rtl"] .hero svg{transform:scaleX(-1)}
-.tabs{background:var(--surface);border-bottom:1px solid var(--line)}
+.tabs{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .tabs .wrap{display:flex;gap:4px;padding-top:8px}
 .tab{background:transparent;color:var(--muted);border:0;border-bottom:3px solid transparent;border-radius:0;font-weight:600;padding:8px 16px}
 .tab.on{color:var(--ink);border-bottom-color:var(--accent)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.tab{color:var(--muted)}:root:not([data-theme="light"]) button.tab.on{color:var(--ink)}}
 .calbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:6px 0 14px}
-.calbar label{flex:0 1 150px;min-width:120px}
+.yfield{display:flex;flex-direction:column;gap:4px;flex:0 1 210px;min-width:170px}
+.flabel{font-size:.8rem;color:var(--muted)}
+.ystep{display:flex;gap:4px}.ystep input{flex:1 1 auto;min-width:0;width:5em;text-align:center}
+.ystep button{padding:6px 12px;font-size:1.2rem;line-height:1}
+.cnav{display:none}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
 .cmon{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
 .cmon h3{font-family:Georgia,serif;margin:0 0 2px;font-size:1.1rem}
@@ -82,6 +94,9 @@ footer{color:var(--muted);font-size:.85rem;padding-bottom:24px}
 .cd.ms{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent)}
 .cd em{font-style:normal;font-size:.55rem;color:var(--accent);line-height:1.1}
 tr.ms td{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.cd.today b{background:var(--ink);color:var(--surface);border-radius:99px;min-width:1.75em;padding:0 .3em}
+tr.today td{font-weight:700}tr.today td:first-child{box-shadow:inset 4px 0 0 var(--ink)}[dir="rtl"] tr.today td:first-child{box-shadow:inset -4px 0 0 var(--ink)}
+.olg i.tdy{width:12px;border-radius:99px;background:var(--ink);border-color:var(--ink)}
 .olg{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 12px;font-size:.82rem;color:var(--muted)}
 .olg .hint{flex:1 1 100%}
 .olg span{display:inline-flex;align-items:center;gap:6px}.olg i{width:18px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line)}
@@ -121,5 +136,93 @@ td.occ .ob{display:block;color:var(--muted);font-size:.8rem}
 :root[data-palette="emerald"] .cmon{border-top:3px solid var(--accent)}
 :root[data-palette="emerald"] h1,:root[data-palette="emerald"] h2,:root[data-palette="emerald"] .cmon h3{font-family:"Palatino Linotype",Palatino,Georgia,serif}
 :root[data-palette="sand"] :is(select,input,button:not(.tab),.cmon,.tablebox,.toolbar,.mapcard,.cd){border-radius:4px}
+
+/* ---------- phones (640px and narrower) ---------- */
+@media (max-width:640px){
+.wrap{padding:0 12px}
+main{padding:14px 0 32px}
+/* compact header: small moon beside the title, next-moon line below */
+.hero{padding:10px 0 14px}
+.hero .wrap{column-gap:12px;row-gap:8px}
+.hero svg{grid-row:2;width:52px;height:52px}
+.hero h1{align-self:center;font-size:1.6rem}
+.next{grid-column:1/-1;margin-top:0;font-size:.88rem;padding:8px 10px}
+.langrow{margin-top:0}
+.langrow select{min-height:34px;padding:4px 8px;font-size:.85rem}
+.tabs .wrap{padding-top:4px}
+.tab{flex:1 1 0}
+/* toolbar: location full width, the two location buttons side by side, criterion beside year */
+.toolbar{gap:10px;padding:12px}
+.toolbar label,.custom label{min-width:0}
+#locctl>label:first-child{flex:1 1 100%}
+#locate,#toggleCustom{order:1;flex:1 1 40%;padding:8px 6px;align-self:stretch}
+.custom{order:1}
+#apply{flex:1 1 100%}
+#locctl>label:nth-of-type(2){order:2;flex:1 1 45%}
+#fbar>label{order:2;flex:1 1 45%}
+/* map */
+.mapcard{padding:12px}
+.mapcard h2{font-size:1.15rem}
+.lg{grid-template-columns:1fr 1fr;gap:6px}
+#mapzoom{display:block;position:absolute;top:6px;right:6px;z-index:3;min-height:32px;padding:4px 10px;font-size:.8rem;background:color-mix(in srgb,var(--surface) 90%,transparent)}
+.mapbox.zoom .mapframe{overflow-x:auto;overscroll-behavior-x:contain;border-radius:8px}
+.mapbox.zoom .mapinner{width:260%}
+/* forecast table becomes one card per month */
+.tablebox{max-height:none;overflow:hidden}
+#tbl{min-width:0}#tbl thead{display:none}#tbl tbody{display:block}
+#tbl tr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+#tbl tr:last-child{border-bottom:0}
+#tbl td{display:block;border:0;padding:0;white-space:normal;background:none!important}
+#tbl td[data-l]::before{content:attr(data-l);display:block;font-size:.7rem;color:var(--muted);line-height:1.3}
+#tbl td:nth-child(1){grid-area:1/1/2/7;font-weight:600;font-size:1rem;align-self:center}
+#tbl td:nth-child(8){grid-area:1/7/2/13;justify-self:end;align-self:center;text-align:end}
+#tbl td:nth-child(8) .badge{border-radius:12px;line-height:1.35;padding:2px 9px}
+#tbl td:nth-child(2){grid-area:2/1/3/13;font-size:.85rem;margin-top:-4px}
+#tbl td:nth-child(2)::before{display:inline;font-size:inherit;margin-inline-end:.4em}
+#tbl td:nth-child(9){grid-area:3/1/4/5;font-weight:600}
+#tbl td:nth-child(3){grid-area:3/5/4/9}
+#tbl td:nth-child(4){grid-area:3/9/4/13}
+#tbl td:nth-child(5){grid-area:4/1/5/5}
+#tbl td:nth-child(6){grid-area:4/5/5/9}
+#tbl td:nth-child(7){grid-area:4/9/5/13}
+#tbl td[colspan]{grid-column:1/-1}
+#tbl tr.upcoming{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+/* calendar controls */
+.calbar{gap:10px}
+.yfield{flex:1 1 auto;min-width:0}
+#cview,#ccsv{flex:1 1 40%}
+/* calendar grid: one month at a time, swipe or use the arrows */
+.cnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.cnav b{font-family:Georgia,serif;font-size:1.1rem}
+.cnav button{min-width:48px;font-size:1.3rem;padding:4px 12px}
+.cgrid{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;align-items:flex-start}
+.cgrid::-webkit-scrollbar{display:none}
+.cmon{flex:0 0 100%;scroll-snap-align:start}
+.cmon h3{display:none}
+/* calendar table: one compact row per day */
+table.ctab{min-width:0}table.ctab thead{display:none}table.ctab tbody{display:block}
+table.ctab tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+table.ctab td{display:block;padding:0;border:0;background:none!important;white-space:nowrap}
+table.ctab td:nth-child(7){order:1;font-weight:600}
+table.ctab td:nth-child(6){order:2;font-weight:600}
+table.ctab td:nth-child(5){order:3;font-weight:600}
+table.ctab td:nth-child(4){order:4;font-weight:600}
+table.ctab tr::before{content:"";order:5;flex-basis:100%;height:0}
+table.ctab td:nth-child(3){order:6}
+table.ctab td:nth-child(2){order:7}
+table.ctab td:nth-child(1){order:8}
+table.ctab td:nth-child(-n+3){color:var(--muted);font-size:.85rem}
+table.ctab td.occ{order:9;flex:1 1 100%;min-width:0;width:auto;white-space:normal;margin-top:4px}
+table.ctab td.occ:empty{display:none}
+table.ctab tr.ms{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+table.ctab tr.oc.nek{background:color-mix(in srgb,var(--easy) 24%,transparent)}
+table.ctab tr.oc.miy{background:color-mix(in srgb,var(--opt) 28%,transparent)}
+table.ctab tr.oc.nahs{background:color-mix(in srgb,var(--no) 20%,transparent)}
+table.ctab tr.oc.akbar{background:color-mix(in srgb,var(--no) 46%,transparent)}
+table.ctab tr.today td:first-child{box-shadow:none}
+table.ctab tr.today{box-shadow:inset 4px 0 0 var(--ink)}[dir="rtl"] table.ctab tr.today{box-shadow:inset -4px 0 0 var(--ink)}
+/* occasion details open as a bottom sheet */
+#occpop{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto;max-width:none;max-height:60vh;overflow:auto;border-radius:14px;padding:14px 16px;font-size:.92rem;box-shadow:0 -6px 30px rgba(0,0,0,.3)}
+}
 </style>
 </head>
